@@ -71,7 +71,8 @@ O JSON estrito não aceita comentários. As configurações do Angular, do TypeS
 | [package.json](../package.json) | `scripts` | `start` inicia a interface local. `build` gera os arquivos do navegador. `dev:worker` atende a interface compilada e a API. `test` executa os testes do servidor. |
 | [package.json](../package.json) | `dependencies` e `devDependencies` | O primeiro grupo inclui o Angular usado pela interface. O segundo inclui ferramentas como TypeScript e Wrangler. |
 | [package-lock.json](../package-lock.json) | `packages` | O npm registra as versões resolvidas e as dependências de cada pacote. A instalação com `npm ci` usa esse registro para reproduzir o ambiente. |
-| [.prettierrc](../.prettierrc) | `printWidth`, `singleQuote` e `overrides` | O formatador procura quebrar linhas perto de 100 caracteres, prefere aspas simples e usa o leitor do Angular para arquivos HTML. |
+| [.editorconfig](../.editorconfig) | Regras do editor | Editores compatíveis usam UTF-8 e dois espaços por nível de indentação. Em Markdown, preservam os espaços no fim da linha que podem indicar uma quebra. |
+| [package.json](../package.json) | `prettier` | Ao formatar, o Prettier procura quebrar linhas perto de 100 caracteres, prefere aspas simples e usa o leitor do Angular para arquivos HTML. |
 | [.gitignore](../.gitignore) | Regras de arquivos locais | Uma barra inicial indica a raiz do projeto. Uma regra com `!` volta a incluir uma exceção, como as preferências compartilhadas do editor. |
 
 ## Como o banco mudou em cada migração
