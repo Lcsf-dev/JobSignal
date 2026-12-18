@@ -112,11 +112,11 @@ test('recusa detalhes de anúncio encerrado ou de outra empresa', async () => {
 });
 
 test('migração cadastra ou reativa Inmetrics sem duplicar nem alterar outras fontes', () => {
-  const migracao = readFileSync(new URL('../migrations/0010_inmetrics.sql', import.meta.url), 'utf8');
+  const migracao = readFileSync(new URL('../migracoes/0010_inmetrics.sql', import.meta.url), 'utf8');
   for (const existente of [false, true]) {
     const banco = new DatabaseSync(':memory:');
     try {
-      banco.exec(readFileSync(new URL('../migrations/0001_inicial.sql', import.meta.url), 'utf8'));
+      banco.exec(readFileSync(new URL('../migracoes/0001_inicial.sql', import.meta.url), 'utf8'));
       banco.exec("INSERT INTO fontes (nome, url, plataforma, ativa, estado) VALUES ('Outra empresa', 'https://outra.gupy.io/', 'pendente', 0, 'integracao_pendente')");
       if (existente) banco.exec("INSERT INTO fontes (nome, url, plataforma, ativa, estado) VALUES ('Inmetrics', 'https://inmetrics.gupy.io/', 'pendente', 0, 'integracao_pendente')");
       banco.exec(migracao);
