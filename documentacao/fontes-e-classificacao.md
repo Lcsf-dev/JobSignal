@@ -9,13 +9,30 @@ Informe o nome da empresa e a URL da **página que lista suas vagas**. Exemplos 
 
 Greenhouse e Lever usam as APIs públicas das plataformas. A página de carreiras da CI&T é consultada pela API pública do Lever, com paginação. Também há adaptadores para CWI e listagens públicas da Recrut.ai e da Remotar. A Remotar fornece uma data de cadastro, que é exibida separada da primeira detecção feita pelo JobSignal. Listagens públicas de Gupy, InfoJobs, Catho, APInfo, Nerdin, GeekHunter e Vagas.com têm extratores próprios; a APInfo é pesquisada pelo filtro Home Office.
 
-A Catho é consultada somente pela listagem HTML pública. Não há chamada à GeckoAPI nem ao Browser Run para essa fonte, inclusive quando uma chave Gecko antiga estiver configurada. Bloqueios como HTTP 403 são registrados como falha, sem substituir o resultado por uma lista vazia. A APInfo continua usando o Browser Run para aplicar Home Office e coletar os cartões exibidos. As chamadas do Browser Run são espaçadas por um limitador persistido no D1 do JobSignal para evitar concorrência entre as fontes deste projeto.
+| Fonte | Como a consulta funciona |
+| --- | --- |
+| Catho | Lê diretamente a listagem HTML pública e mantém os identificadores dos anúncios para preservar o histórico. Bloqueios como HTTP 403 geram falha. A integração dispensa Browser Run e GeckoAPI, mesmo se ainda houver uma chave antiga configurada. |
+| APInfo | Usa o Browser Run para marcar Home Office e ler os cartões. Um registro no D1 espaça as chamadas das tarefas que usam o navegador. |
+| MJV e Dataside | Na InHire, a integração lê a lista completa e consulta detalhes dos níveis selecionados. |
+| EBIX | Na Compleo, usa a rota `/Pesquisar` com paginação. Só aceita zero vagas se o portal confirmar que a lista está vazia. |
+| Capgemini e IBM | Usam APIs públicas com filtro para o Brasil, paginação e limite de 500 anúncios. A IBM mantém as modalidades declaradas e deixa a modalidade pendente quando ela não é informada. |
+| Foursys | Lê os cartões na página de carreiras e preserva os links do LinkedIn. Vagas que aparecem apenas no LinkedIn ficam fora da coleta. |
 
-MJV, Dataside e EBIX têm integrações específicas para seus portais InHire e Compleo; outros clientes dessas plataformas continuam pendentes. MJV e Dataside fornecem a listagem completa e os detalhes dos níveis selecionados; a EBIX usa `/Pesquisar` com paginação e aceita zero somente quando o portal confirma que não há resultados. Capgemini usa a API pública indicada pelo próprio site e IBM usa sua API pública de busca, ambas filtradas para Brasil e limitadas a 500 anúncios. A IBM deixa pendente a modalidade quando ela não é informada; híbrido e presencial são preservados quando declarados. A Foursys é coletada diretamente dos cartões da página de carreiras, sem consultar o LinkedIn: a integração não representa todas as vagas que possam existir no LinkedIn. Essas cinco integrações não dependem de serviços pagos de coleta.
+As consultas à InHire, Compleo, Capgemini, IBM e Foursys dispensam serviços pagos de coleta. Outros clientes da InHire e da Compleo ficam pendentes até que tenham uma integração própria.
 
 Na Recrut.ai, os títulos são filtrados pelos níveis definidos no perfil antes das consultas de detalhe. Por isso, zero na DATUM ou INSI pode significar ausência de títulos dos níveis selecionados, mesmo havendo vagas plenas, seniores ou bancos de talentos. Esse comportamento não altera as regras de senioridade.
 
 O portal antigo `careers.emeal.nttdata.com/s/jobs` passou a mostrar uma tabela vazia. O JobSignal consulta `careers.nttdata.com/br/pt/search-results?qcountry=Brazil`, que publica os dados da busca no HTML. A coleta percorre as páginas com o parâmetro `from` e aceita tanto o endereço antigo cadastrado quanto o novo, sempre usando o filtro de país Brasil. Uma URL fora das plataformas e caminhos reconhecidos permanece em integração pendente. Não há coletor universal para sites com login, CAPTCHA ou páginas que dependem de navegador completo; bloqueios e mudanças dos próprios sites são registrados como falha da fonte.
+
+## Inmetrics
+
+A fonte `https://inmetrics.gupy.io/` usa o adaptador específico em [servidor/integracoes/inmetrics.ts](../servidor/integracoes/inmetrics.ts), com a plataforma `gupy` e o identificador `inmetrics`. A migração [0010_inmetrics.sql](../migracoes/0010_inmetrics.sql) cadastra a empresa ou reativa o cadastro já existente, sem duplicar a fonte.
+
+O HTML público contém a lista completa em `props.pageProps.jobs`, mesmo quando a interface mostra dez anúncios por página. A coleta compara a quantidade recebida com o total exibido e recusa resultados parciais, duplicados ou acima de 500 anúncios. Se o formato do portal mudar, a fonte registra erro em vez de assumir que não há vagas.
+
+Os detalhes dos títulos que correspondem aos níveis selecionados no perfil são consultados no próprio portal, com limite de 30 consultas por execução. Modalidade, país, descrição e data de publicação são preservados quando informados. Os filtros existentes continuam decidindo quais vagas são elegíveis. A classificação ocorre após a coleta.
+
+A integração utiliza apenas páginas públicas, sem Browser Run ou serviços pagos de coleta.
 
 ## 🎯 Elegibilidade
 
@@ -29,7 +46,9 @@ Os resultados possíveis são:
 | Pendente | O anúncio não informa tudo o que é necessário. |
 | Descartada | Há incompatibilidade clara ou o tipo foi desativado. |
 
-As vagas pendentes não são apresentadas como elegíveis. Vagas descartadas pela classificação automática podem ser consultadas na aba **Descartadas**, que mostra o motivo e a evidência de modalidade/localidade identificada. Na aba de elegíveis, as ações de acompanhamento são diretas. **Tenho interesse** mantém a vaga no painel. **Me candidatei** e **Descartar** movem o registro para o **Histórico de vagas** e não voltam às elegíveis em consultas futuras. O usuário pode restaurar uma vaga do histórico, redefinindo seu acompanhamento para **Nova**. Vagas explicitamente afirmativas para PcD ou mulheres recebem marcadores e têm opções próprias em Configurações; as opções são aplicadas ao consultar a fonte novamente. A análise automática não substitui a leitura do anúncio original antes de se candidatar. Alterações nas opções de tipo serão aplicadas às vagas ao serem consultadas novamente.
+Em **Descartadas**, confira o motivo da classificação e os dados de modalidade e localidade identificados. O [guia das listas](guia-inicial.md#o-que-aparece-em-cada-lista) explica como registrar interesse, acompanhar candidaturas e restaurar vagas do histórico.
+
+Vagas explicitamente afirmativas para PcD ou mulheres recebem marcadores e têm opções próprias em **Configurações**. Mudanças nessas opções ou nos níveis de experiência passam a valer para um anúncio quando a fonte é consultada novamente. Leia o anúncio original antes de se candidatar.
 
 ## 🧩 Ampliar integrações
 

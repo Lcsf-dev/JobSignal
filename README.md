@@ -2,7 +2,7 @@
 
 Aplicação pessoal para acompanhar vagas de tecnologia em estágio, trainee, júnior, analista júnior, pleno, sênior e liderança técnica. O JobSignal consulta fontes de emprego cadastradas, classifica anúncios com critérios conservadores e reúne os resultados em um painel. A candidatura é feita no anúncio original.
 
-[Mapa do código](#mapa-do-código) · [Guia para iniciantes](documentacao/guia-inicial.md) · [Desenvolvimento local](#-desenvolvimento-local)
+[Mapa do código](#mapa-do-código) · [Guia para iniciantes](documentacao/guia-inicial.md) · [Desenvolvimento local](#desenvolvimento-local)
 
 ## 🖥️ Prévia da interface
 
@@ -10,7 +10,7 @@ Aplicação pessoal para acompanhar vagas de tecnologia em estágio, trainee, j�
 
 *Painel com dados fictícios para demonstração.*
 
-[Perfis e privacidade](documentacao/acesso-individual.md) · [Inmetrics](documentacao/inmetrics.md)
+[Acesso e privacidade](documentacao/guia-inicial.md#acesso-e-privacidade) · [Fontes e classificação](documentacao/fontes-e-classificacao.md) · [Inmetrics](documentacao/fontes-e-classificacao.md#inmetrics)
 
 ## ✨ Funcionalidades
 
@@ -69,7 +69,7 @@ O cache em disco do Angular está desativado. A compilação normal mantém a sa
 
 Ao terminar os testes locais, encerre o Worker antes de usar `npm run limpar`. Para voltar a testar, execute `npm run build` antes de `npm run dev:worker`. O banco em `.wrangler/state/` e as credenciais ficam fora da limpeza.
 
-## 🛠️ Desenvolvimento local
+## Desenvolvimento local
 
 **Pré-requisitos:** Node.js e npm compatíveis com as versões declaradas em `package.json`. Para usar recursos remotos, autentique o Wrangler na conta Cloudflare que contém o projeto.
 
@@ -101,11 +101,7 @@ A pesquisa em **Vagas** refina os resultados disponíveis. Ela não muda os avis
 
 Cadastre a página de listagem de vagas de uma fonte compatível. O projeto possui adaptadores para Greenhouse, Lever, Recrut.ai, CI&T, CWI, Remotar, Gupy, InfoJobs, Catho, APInfo, Nerdin, GeekHunter, Vagas.com, NTT DATA, MJV e Dataside (InHire), EBIX (Compleo), Capgemini, IBM e Foursys.
 
-Os adaptadores dependem dos formatos públicos disponibilizados por cada site. Mudanças nesses formatos ou bloqueios de acesso podem interromper a coleta; as falhas aparecem no histórico de buscas. Links sem integração reconhecida não são consultados automaticamente.
-
-A Catho usa somente a consulta direta à listagem pública, sem GeckoAPI ou Browser Run. Se o site bloquear o acesso automatizado, a fonte registra o erro HTTP e não aciona serviços pagos. A consulta gratuita permanece sujeita a esse bloqueio; não há garantia de coleta automática da Catho. Os identificadores originais das vagas são mantidos para respeitar o histórico de acompanhamento.
-
-As cinco novas integrações usam consultas públicas sem chave ou assinatura de provedor de coleta. Capgemini e IBM têm paginação e filtro para Brasil; a Foursys coleta somente os cartões publicados em sua própria página, mantendo os links do LinkedIn. Na EBIX, uma listagem vazia confirmada pelo portal é um resultado válido. A Recrut.ai consulta os detalhes apenas dos títulos de níveis selecionados, portanto DATUM e INSI podem registrar zero mesmo quando há anúncios de outros níveis.
+Uma URL sem integração reconhecida fica pendente. Se a coleta falhar, confira o **Histórico de buscas**. O [guia de fontes](documentacao/fontes-e-classificacao.md) detalha como cada portal é consultado, quando uma lista vazia é válida e quais limites se aplicam às buscas.
 
 ## ✉️ Notificações por e-mail
 
@@ -144,6 +140,6 @@ Os comandos executam os testes das regras e dos adaptadores, verificam os tipos 
 
 ## 🔒 Segurança e limites
 
-A API exige a chave de acesso em suas rotas e usa limites de requisições configurados no Worker. A chave informada na interface fica em `sessionStorage`; segredos de envio permanecem fora do código e da interface compilada. Para expor o painel a mais usuários, revise a autenticação e considere uma camada adicional de controle de acesso.
+A API exige a chave de acesso em suas rotas e usa limites de requisições configurados no Worker. A chave informada na interface fica em `sessionStorage`; segredos de envio permanecem fora do código e da interface compilada. A instalação atual é individual. Antes de convidar alguém, consulte [como separar os dados e as credenciais](documentacao/guia-inicial.md#acesso-e-privacidade).
 
 A classificação depende das informações publicadas pelas fontes e pode deixar anúncios inconclusivos na lista de pendências. O JobSignal não realiza candidaturas nem garante a disponibilidade contínua de portais de terceiros.
