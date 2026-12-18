@@ -4,7 +4,9 @@
   "version": 1,
   // A ferramenta de linha de comando usa o npm para gerenciar os pacotes deste projeto.
   "cli": {
-    "packageManager": "npm"
+    "packageManager": "npm",
+    // Evita acumular o cache de compilação em .angular/cache entre execuções.
+    "cache": { "enabled": false }
   },
   "newProjectRoot": "projects",
   // O nome jobsignal identifica a aplicação nos comandos de compilação e desenvolvimento.

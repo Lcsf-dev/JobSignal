@@ -11,7 +11,9 @@
     "db:local": "wrangler d1 migrations apply jobsignal-db --local",
     "db:remoto": "wrangler d1 migrations apply jobsignal-db --remote",
     "dev:worker": "wrangler dev",
-    "publicar": "npm run build && wrangler deploy"
+    "publicar": "npm run build && wrangler deploy",
+    "postpublicar": "npm run limpar",
+    "limpar": "node configuracoes/limpar-temporarios.mjs"
   },
   "private": true,
   "type": "module",
