@@ -9,9 +9,11 @@ import {
   linkOficial,
   modalidadeInformada,
 } from './comum.ts';
+// A consulta à IBM usa resultados paginados com campos específicos do portal.
 export async function coletarIbm(empresa: string): Promise<VagaColetada[]> {
   const vagas = new Map<string, VagaColetada>();
   for (let pagina = 0; pagina <= limitePaginas; pagina++) {
+    // Os parâmetros da pesquisa selecionam a parcela de resultados desta página.
     const dados = await obterJson('https://www-api.ibm.com/search/api/v2', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -36,15 +38,18 @@ export async function coletarIbm(empresa: string): Promise<VagaColetada[]> {
         ],
       }),
     });
+    // Uma busca interrompida pode devolver apenas parte das vagas. Conferimos o estado da resposta.
     const itens = registro(dados['hits'])['hits'];
     if (dados['timed_out'] === true || Number(registro(dados['_shards'])['failed']) > 0)
       throw new Error('A IBM retornou uma busca incompleta.');
     if (!Array.isArray(itens)) throw new Error('Listagem IBM em formato inesperado.');
     if (pagina === limitePaginas && itens.length) throw new Error('A IBM excedeu 500 anúncios.');
     for (const valor of itens) {
+      // O conteúdo de cada resultado está no campo _source. Confirmamos o país antes de prosseguir.
       const item = registro(registro(valor)['_source']);
       if (item['field_keyword_05'] !== 'Brazil')
         throw new Error('A IBM retornou vaga fora do Brasil.');
+      // Extraímos do anúncio o endereço e o número que identificam a vaga.
       const url = linkOficial(item['url'], ['careers.ibm.com']);
       const id = new URL(url).searchParams.get('jobId');
       if (!id || !/^\d+$/.test(id)) throw new Error('Identificador IBM não encontrado no link.');
@@ -63,6 +68,7 @@ export async function coletarIbm(empresa: string): Promise<VagaColetada[]> {
         descricao: texto(item['description']).slice(0, 3000),
       });
     }
+    // Uma página menor que o limite indica o fim dos resultados.
     if (itens.length < 20) return [...vagas.values()];
   }
   throw new Error('A IBM excedeu o limite de paginação.');

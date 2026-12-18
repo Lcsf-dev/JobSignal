@@ -1,4 +1,5 @@
 // O cadastro pode ficar pendente. Somente origens reconhecidas entram na fila.
+// O resultado liga o endereço cadastrado ao nome da plataforma e, quando houver, ao identificador da empresa.
 export interface OrigemIdentificada {
   plataforma:
     | 'inhire'
@@ -25,12 +26,15 @@ export interface OrigemIdentificada {
   url: string;
 }
 
+// Esta função é usada ao conferir o cadastro e ao preparar a busca.
 export function identificarOrigem(entrada: string): OrigemIdentificada {
   const url = new URL(entrada);
+  // Recusamos URLs com credenciais, porta explícita fora do padrão ou protocolo diferente de HTTPS.
   if (url.protocol !== 'https:' || url.username || url.password || url.port)
     throw new Error('Use uma URL HTTPS pública, sem credenciais ou porta.');
   const dominio = url.hostname.toLowerCase();
   const partes = url.pathname.split('/').filter(Boolean);
+  // O portal público e a API da Greenhouse colocam o identificador em posições diferentes.
   if (
     ['boards.greenhouse.io', 'job-boards.greenhouse.io', 'boards-api.greenhouse.io'].includes(
       dominio,
@@ -41,6 +45,7 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
       return { plataforma: 'greenhouse', identificador, url: url.toString() };
   }
   if (['jobs.lever.co', 'api.lever.co', 'jobs.eu.lever.co', 'api.eu.lever.co'].includes(dominio)) {
+    // Na Lever, o segmento que identifica a empresa também depende do tipo de endereço.
     const identificador = dominio.startsWith('api.') ? partes[2] : partes[0];
     if (identificador && /^[a-z0-9_-]{2,80}$/i.test(identificador))
       return {
@@ -75,11 +80,13 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
   ) {
     return { plataforma: 'remotar', identificador: partes[1], url: url.toString() };
   }
+  // A página da Inmetrics e o portal geral da Gupy seguem caminhos diferentes na coleta.
   if (dominio === 'inmetrics.gupy.io' && url.pathname === '/') {
     return { plataforma: 'gupy', identificador: 'inmetrics', url: 'https://inmetrics.gupy.io/' };
   }
   if (dominio === 'portal.gupy.io' && url.pathname.startsWith('/job-search/'))
     return { plataforma: 'gupy', identificador: null, url: url.toString() };
+  // Daqui em diante comparamos domínio e caminho para distinguir as páginas de listagem conhecidas.
   if (
     ['www.infojobs.com.br', 'infojobs.com.br'].includes(dominio) &&
     /^\/vagas-/i.test(url.pathname)
@@ -156,5 +163,6 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
   ) {
     return { plataforma: 'foursys', identificador: null, url: 'https://foursys.com.br/carreiras' };
   }
+  // Uma URL sem integração conhecida fica pendente para poder ser reconhecida no futuro.
   return { plataforma: 'pendente', identificador: null, url: url.toString() };
 }

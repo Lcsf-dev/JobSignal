@@ -1,15 +1,18 @@
 // Incompatibilidades explícitas descartam a vaga. Evidências ausentes são acumuladas para explicar a pendência.
 import { identificarCaracteristicas, normalizar, perfilInicial, type Perfil } from './perfil.ts';
+// Estes códigos conectam as opções do perfil aos níveis reconhecidos no título.
 export type TipoVaga =
   'estagio' | 'trainee' | 'junior' | 'analista_junior' | 'pleno' | 'senior' | 'lider_tecnico';
 export type Classificacao = 'elegivel' | 'pendente' | 'descartada';
 export type MarcadorAfirmativo = 'pcd' | 'mulheres';
 
+// Cada opção controla a inclusão de um grupo de vagas afirmativas.
 export interface FiltrosAfirmativos {
   incluirPcd: boolean;
   incluirMulheres: boolean;
 }
 
+// Cada integração converte os dados específicos do site para este formato comum.
 export interface VagaColetada {
   idExterno: string;
   titulo: string;
@@ -20,6 +23,7 @@ export interface VagaColetada {
   publicadaEm?: string;
 }
 
+// A decisão acompanha a justificativa que o cartão pode mostrar ao usuário.
 export interface ResultadoClassificacao {
   classificacao: Classificacao;
   tipo: TipoVaga | null;
@@ -28,17 +32,20 @@ export interface ResultadoClassificacao {
 }
 
 // Usar o mesmo nível para coletar detalhes e classificar evita perder cargos novos.
+// Verificamos o título em ordem. O primeiro padrão reconhecido determina o nível.
 function nivel(titulo: string): TipoVaga | null {
   if (/\b(tech(?:nical)?[ -]?(lead(?:er)?|lider)|lider(?:anca)? tecnic[oa])\b/.test(titulo))
     return 'lider_tecnico';
   if (/\b(estagio|estagiari[oa]s?)\b/.test(titulo)) return 'estagio';
   if (/\btrainee\b/.test(titulo)) return 'trainee';
+  // Para júnior, distinguimos títulos de analista dos demais cargos.
   if (/\b(junior|jr)\b/.test(titulo))
     return /\b(analista|analyst)\b/.test(titulo) ? 'analista_junior' : 'junior';
   if (/\b(senior|sr)\b/.test(titulo)) return 'senior';
   if (/\b(pleno|plena|pl|mid[ -]level)\b/.test(titulo)) return 'pleno';
   return null;
 }
+// Quando um portal separa lista e detalhes, o título ajuda a decidir quais páginas vale a pena abrir.
 export function consultarDetalhes(
   titulo: string,
   tipos = ['estagio', 'trainee', 'junior', 'analista_junior'],
@@ -46,12 +53,14 @@ export function consultarDetalhes(
   const tipo = nivel(normalizar(titulo));
   return tipo !== null && tipos.includes(tipo);
 }
+// Estes padrões procuram sinais da área de tecnologia e restrições geográficas no texto.
 const areaTi =
   /\b(ti|tech|techlead|technical lead|lider(?:anca)? tecnic[oa]|tecnic[oa] de sistemas|tecnologia|software|desenvolv\w*|programador\w*|programacao|frontend|front.end|backend|back.end|fullstack|full.stack|dados|data|bi|qa|testes?|suporte tecnico|infraestrutura|redes|seguranca da informacao|cyber|cloud|devops|sistemas|informatica|engenharia de software)\b/;
 const brasil = /\b(brasil|brazil|br)\b/;
 const restricaoExterior =
   /\b(only in|only for|residents? of|somente residentes?|apenas residentes?)\b.{0,50}\b(portugal|usa|united states|europe|europa|canada|uk|reino unido)\b/;
 
+// A regra combina a vaga coletada, as preferências escolhidas e as características extraídas.
 export function classificar(
   vaga: VagaColetada,
   tiposAtivos: TipoVaga[],
@@ -59,11 +68,14 @@ export function classificar(
   perfil: Perfil = perfilInicial,
   caracteristicas = identificarCaracteristicas(vaga),
 ): ResultadoClassificacao {
+  // A normalização reduz diferenças de maiúsculas e acentos entre anúncios.
   const titulo = normalizar(vaga.titulo);
   const texto = normalizar(`${vaga.titulo} ${vaga.localidade} ${vaga.descricao.slice(0, 3000)}`);
+  // Guardamos as dúvidas para explicar por que a vaga ficou pendente.
   const motivosPendentes: string[] = [];
   const marcadores: MarcadorAfirmativo[] = [];
 
+  // Procuramos indicações de vagas afirmativas antes de aplicar as preferências de inclusão.
   const padraoAfirmativoPcd =
     /\b(exclusiv[oa]s?|afirmativ[oa]s?|reservad[oa]s?)\b.{0,55}\b(pcd|pessoas? com deficiencia|pessoas? deficientes?)\b|\b(pcd|pessoas? com deficiencia|pessoas? deficientes?)\b.{0,55}\b(exclusiv[oa]s?|afirmativ[oa]s?|reservad[oa]s?)\b/;
   const padraoAfirmativoMulheres =
@@ -86,8 +98,10 @@ export function classificar(
       marcadores,
     };
   }
+  // O título fornece o nível. Os outros dados ajudam a avaliar forma de trabalho e localização.
   const tipo = nivel(titulo);
   const { modalidade, negaRemoto, noturna, ufs } = caracteristicas;
+  // Uma modalidade explícita fora do perfil é motivo para descartar a vaga.
   if (modalidade && !perfil.modalidades.includes(modalidade)) {
     const nome =
       modalidade === 'hibrido' ? 'Híbrido' : modalidade === 'presencial' ? 'Presencial' : 'Remoto';
@@ -102,6 +116,7 @@ export function classificar(
       marcadores,
     };
   }
+  // Uma frase negando o trabalho remoto precisa ser reconhecida antes de tratar a modalidade como desconhecida.
   if (!modalidade && negaRemoto && perfil.modalidades.join() === 'remoto')
     return {
       classificacao: 'descartada',
@@ -109,9 +124,11 @@ export function classificar(
       motivo: 'O anúncio exclui trabalho remoto.',
       marcadores,
     };
+  // A falta de informação pode exigir revisão, especialmente quando a pessoa pede turno noturno.
   if (!modalidade) motivosPendentes.push('Modalidade não confirmada.');
   if (perfil.noturnas && !noturna) motivosPendentes.push('Turno noturno não confirmado.');
   // O trabalho remoto abrange o Brasil. A lista de UFs limita apenas deslocamentos.
+  // Só comparamos UFs quando há presença física e o usuário restringiu os estados.
   if (modalidade && modalidade !== 'remoto' && perfil.estados.length) {
     if (!ufs.length) motivosPendentes.push('Estado não informado.');
     else if (!ufs.some((uf) => perfil.estados.includes(uf)))
@@ -122,6 +139,7 @@ export function classificar(
         marcadores,
       };
   }
+  // Mesmo uma oferta remota pode exigir residência fora do Brasil.
   if (restricaoExterior.test(texto)) {
     return {
       classificacao: 'descartada',
@@ -130,6 +148,7 @@ export function classificar(
       marcadores,
     };
   }
+  // O título pode indicar outra área de atuação apesar de termos técnicos na descrição.
   if (
     /\b(rh|recursos humanos|comercial|vendas|marketing|administrativ\w*|financeir\w*|estoque)\b/.test(
       titulo,
@@ -143,6 +162,7 @@ export function classificar(
       marcadores,
     };
   }
+  // Um nível desconhecido gera dúvida. Um nível reconhecido fora das preferências permite descartar.
   if (!tipo) motivosPendentes.push('Nível não confirmado no título.');
   else if (!tiposAtivos.includes(tipo))
     return {
@@ -153,11 +173,13 @@ export function classificar(
     };
 
   if (!areaTi.test(texto)) motivosPendentes.push('Área de TI não confirmada.');
+  // Retiramos endereços da internet para que uma terminação de domínio não comprove a localização.
   const localizacao = texto.replace(/(?:https?:\/\/|www\.)\S+|(?:[\w-]+\.)+br\b/g, ' ');
   if (!brasil.test(localizacao) && !ufs.length) {
     motivosPendentes.push('Permissão para trabalhar residindo no Brasil não confirmada.');
   }
 
+  // Chegamos aqui sem uma exclusão definitiva. As dúvidas restantes separam as pendentes das elegíveis.
   if (motivosPendentes.length)
     return { classificacao: 'pendente', tipo, motivo: motivosPendentes.join(' '), marcadores };
   return {

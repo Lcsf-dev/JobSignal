@@ -3,6 +3,7 @@ import type { VagaColetada } from '../classificacao/classificador.ts';
 import { obterJson, obterTexto } from '../coleta/consultas.ts';
 import { consultarDetalhes } from '../classificacao/classificador.ts';
 // A consulta dos detalhes considera os níveis escolhidos no perfil.
+// A busca começa pela listagem da empresa e só depois visita os anúncios escolhidos.
 export async function coletarRecrutai(
   empresa: string,
   url: string,
@@ -16,9 +17,11 @@ export async function coletarRecrutai(
   )) as { html?: string };
   if (typeof dados.html !== 'string')
     throw new Error('Listagem da Recrut.ai em formato inesperado.');
+  // Conferimos se a lista de resumos combina com o conteúdo informado pela página.
   const resumos = extrairListagemRecrut(dados.html, pagina.origin);
   if (!resumos.length && !/Nossas vagas\s*\(0\)/i.test(textoDaPagina(dados.html)))
     throw new Error('Vagas da Recrut.ai não encontradas no formato esperado.');
+  // O nível selecionado no perfil ajuda a limitar a quantidade de páginas de detalhes.
   const candidatas = resumos.filter((vaga) => consultarDetalhes(vaga.titulo, tipos));
   if (candidatas.length > 30)
     throw new Error(
@@ -30,12 +33,14 @@ export async function coletarRecrutai(
   return vagas;
 }
 
+// O mapa agrupa as referências a uma vaga pelo código encontrado no link.
 export function extrairListagemRecrut(html: string, base: string): ResumoVaga[] {
   const vagas = new Map<string, ResumoVaga>();
   const padrao = /<a\b[^>]*href=["']([^"']*?job\/([A-Z0-9]{4,20}))["'][^>]*>([\s\S]*?)<\/a>/gi;
   for (const item of html.matchAll(padrao)) {
     const id = item[2];
     let titulo = textoDaPagina(item[3]);
+    // Quando o link traz apenas um convite para abrir a vaga, procuramos o título no conteúdo próximo.
     if (/^(ver oportunidade|saiba mais|candidatar|ver vaga)$/i.test(titulo)) {
       const anterior = html.slice(Math.max(0, item.index - 1800), item.index);
       const titulos = [...anterior.matchAll(/<h5\b[^>]*>([\s\S]*?)<\/h5>/gi)];
@@ -51,6 +56,7 @@ export function extrairListagemRecrut(html: string, base: string): ResumoVaga[] 
   return [...vagas.values()];
 }
 
+// A página individual completa o resumo obtido na etapa anterior.
 export function extrairDetalheRecrut(
   html: string,
   resumo: ResumoVaga,
@@ -59,6 +65,7 @@ export function extrairDetalheRecrut(
   const inicio = html.indexOf('Descrição da Vaga');
   if (inicio < 0) throw new Error('Detalhes da vaga não encontrados na Recrut.ai.');
   const conteudo = textoDaPagina(html.slice(inicio, inicio + 18000)).slice(0, 3000);
+  // Modalidade e localização ajudam a decidir se a oportunidade atende ao perfil.
   const modalidade =
     conteudo.match(/\b(Remoto|Remota|Home Office|Híbrido|Híbrida|Presencial)\b/i)?.[0] ?? '';
   const local =

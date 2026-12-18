@@ -1,6 +1,7 @@
 import type { VagaColetada } from '../classificacao/classificador.ts';
 import { textoPlano, obterJson } from '../coleta/consultas.ts';
 // A CI&T também publica suas vagas na Lever. Verificamos todas as páginas antes de gravar.
+// Cada empresa da Lever fornece campos de localização, modalidade e link da oportunidade.
 function interpretarVagaLever(item: Record<string, unknown>, empresa: string): VagaColetada | null {
   if (typeof item['id'] !== 'string' || typeof item['text'] !== 'string') return null;
   const url = String(item['hostedUrl'] ?? item['applyUrl'] ?? '');
@@ -9,6 +10,7 @@ function interpretarVagaLever(item: Record<string, unknown>, empresa: string): V
     item['categories'] && typeof item['categories'] === 'object'
       ? (item['categories'] as Record<string, unknown>)
       : {};
+  // A modalidade do portal é convertida para um texto que acompanha os dados da vaga.
   const modalidade = String(item['workplaceType'] ?? '').toLowerCase();
   const modalidadeExibida =
     modalidade === 'remote'
@@ -18,6 +20,7 @@ function interpretarVagaLever(item: Record<string, unknown>, empresa: string): V
         : modalidade === 'onsite' || modalidade === 'on-site'
           ? 'Presencial'
           : '';
+  // A oportunidade pode ter mais de um local de trabalho.
   const locais = Array.isArray(categorias['allLocations'])
     ? categorias['allLocations'].filter((local): local is string => typeof local === 'string')
     : [];
@@ -35,6 +38,7 @@ function interpretarVagaLever(item: Record<string, unknown>, empresa: string): V
   };
 }
 
+// A consulta reúne os lotes de anúncios da empresa até alcançar o fim da listagem.
 export async function coletarVagasLever(
   identificador: string,
   empresa: string,
@@ -46,6 +50,7 @@ export async function coletarVagasLever(
   const vagas: VagaColetada[] = [];
   const limitePagina = 20;
   const maximoPaginas = 15;
+  // A posição inicial muda a cada pedido para obter outro conjunto de vagas.
   for (let pagina = 0; pagina < maximoPaginas; pagina++) {
     const url = new URL(`https://${dominio}/v0/postings/${nome}`);
     url.searchParams.set('mode', 'json');
@@ -58,6 +63,7 @@ export async function coletarVagasLever(
         .map((item) => interpretarVagaLever(item as Record<string, unknown>, empresa))
         .filter((vaga): vaga is VagaColetada => vaga !== null),
     );
+    // Comparamos os identificadores para detectar páginas repetidas.
     if (
       vagas.length !== pagina * limitePagina + dados.length ||
       new Set(vagas.map((v) => v.idExterno)).size !== vagas.length
@@ -65,6 +71,7 @@ export async function coletarVagasLever(
       throw Error('A listagem Lever contém dados incompletos ou repetidos.');
     if (dados.length < limitePagina) return vagas;
   }
+  // Uma verificação adicional evita aceitar uma coleta cortada pelo limite de páginas.
   const ultimaPagina = new URL(`https://${dominio}/v0/postings/${nome}`);
   ultimaPagina.searchParams.set('mode', 'json');
   ultimaPagina.searchParams.set('limit', '1');

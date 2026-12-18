@@ -1,6 +1,7 @@
 import type { VagaColetada } from '../classificacao/classificador.ts';
 import { obterTexto } from '../coleta/consultas.ts';
 // Percorre a listagem oficial brasileira e recusa páginas incompletas.
+// A coleta da NTT DATA avança pela lista até alcançar o total de anúncios informado pelo portal.
 export async function coletarNttData(empresa: string): Promise<VagaColetada[]> {
   const endereco = new URL('https://careers.nttdata.com/br/pt/search-results');
   endereco.searchParams.set('qcountry', 'Brazil');
@@ -9,6 +10,7 @@ export async function coletarNttData(empresa: string): Promise<VagaColetada[]> {
   while (vagas.length < total) {
     if (vagas.length) endereco.searchParams.set('from', String(vagas.length));
     const pagina = extrairPaginaNttData(await obterTexto(endereco.toString(), 'html'), empresa);
+    // Um total diferente entre páginas pode indicar que a listagem mudou durante a consulta.
     if (pagina.total > 500)
       throw new Error(
         'A NTT DATA excedeu 500 anúncios; a consulta foi interrompida com segurança.',
@@ -16,6 +18,7 @@ export async function coletarNttData(empresa: string): Promise<VagaColetada[]> {
     if (pagina.total < vagas.length)
       throw new Error('A paginação da NTT DATA mudou durante a consulta.');
     total = pagina.total;
+    // Uma página vazia antes do fim impede o avanço e precisa ser tratada como falha.
     if (!pagina.quantidade && vagas.length < total)
       throw new Error('A NTT DATA retornou uma página vazia antes do fim da listagem.');
     vagas.push(...pagina.vagas);
@@ -25,10 +28,12 @@ export async function coletarNttData(empresa: string): Promise<VagaColetada[]> {
   return vagas;
 }
 
+// A leitura de uma página devolve as vagas e a contagem necessária para decidir se a busca continua.
 export function extrairPaginaNttData(
   html: string,
   empresa: string,
 ): { total: number; quantidade: number; vagas: VagaColetada[] } {
+  // Extraímos o trecho de dados do portal sem executar o JavaScript recebido.
   const conteudo = html.match(/phApp\.ddo\s*=\s*(\{[\s\S]*?\});\s*phApp\.experimentData/)?.[1];
   if (!conteudo) throw new Error('Dados de vagas da NTT DATA não encontrados na página oficial.');
   let dados: unknown;
@@ -47,6 +52,7 @@ export function extrairPaginaNttData(
   ) {
     throw new Error('Listagem da NTT DATA não encontrada no formato esperado.');
   }
+  // Cada registro externo precisa ter os dados mínimos para formar um anúncio.
   const itens = busca.data.jobs as Array<Record<string, unknown>>;
   const vagas = itens.map((item) => {
     const id = item?.jobId;
@@ -64,6 +70,7 @@ export function extrairPaginaNttData(
       typeof item.postedDate === 'string' && Number.isFinite(Date.parse(item.postedDate))
         ? new Date(item.postedDate).toISOString()
         : undefined;
+    // Um mesmo cargo pode aparecer em mais de uma localidade.
     const localidades = Array.isArray(item.multi_location)
       ? item.multi_location.filter((local): local is string => typeof local === 'string')
       : [];
@@ -76,6 +83,7 @@ export function extrairPaginaNttData(
     ]
       .join(' · ')
       .slice(0, 1000);
+    // A descrição complementa os campos usados para reconhecer a modalidade e a área.
     const descricao = [item.descriptionTeaser, item.category]
       .filter((parte): parte is string => typeof parte === 'string' && !!parte.trim())
       .join(' · ')

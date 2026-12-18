@@ -1,3 +1,4 @@
+// O GeekHunter inclui dados estruturados na página. Podemos ler a listagem sem depender da aparência dos cartões.
 import { textoDaPagina, normalizarLink } from '../coleta/leitura-html.ts';
 import type { VagaColetada } from '../classificacao/classificador.ts';
 
@@ -6,6 +7,7 @@ export function extrairVagasGeekHunter(
   empresa: string,
   base: string,
 ): VagaColetada[] {
+  // Procuramos os blocos de dados que acompanham o HTML do site.
   const scripts = [
     ...html.matchAll(
       /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
@@ -19,6 +21,7 @@ export function extrairVagasGeekHunter(
     } catch {
       continue;
     }
+    // O mesmo bloco pode conter mais de uma estrutura. Só as listas de itens descrevem as vagas.
     const listas: unknown[] = Array.isArray(json) ? json : [json];
     for (const lista of listas) {
       if (!lista || typeof lista !== 'object') continue;
@@ -31,10 +34,12 @@ export function extrairVagasGeekHunter(
           name?: unknown;
           item?: { url?: unknown; name?: unknown };
         };
+        // Validamos o link e o título antes de usar o item como oportunidade.
         const linkBruto = String(elemento.url ?? elemento.item?.url ?? '');
         const url = normalizarLink(linkBruto, base);
         const titulo = String(elemento.name ?? elemento.item?.name ?? '').trim();
         if (!url || !titulo) continue;
+        // A chave permite reunir os resultados sem criar cartões repetidos.
         const chave = new URL(url).pathname;
         const posicao = html.indexOf(linkBruto);
         const texto =
@@ -52,6 +57,7 @@ export function extrairVagasGeekHunter(
       }
     }
   }
+  // Se nenhum bloco produziu vagas, sinalizamos a falha de leitura.
   if (!vagas.size) throw new Error('Listagem GeekHunter não encontrada no formato esperado.');
   return [...vagas.values()];
 }

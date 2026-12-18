@@ -1,7 +1,9 @@
+// A CWI fornece os links na listagem e os dados completos nas páginas individuais.
 import { textoDaPagina, type ResumoVaga } from '../coleta/leitura-html.ts';
 import type { VagaColetada } from '../classificacao/classificador.ts';
 
 export function extrairLinksCwi(html: string): ResumoVaga[] {
+  // O conjunto guarda um único caminho por vaga, mesmo que o cartão repita o link.
   const caminhos = new Map<string, ResumoVaga>();
   for (const item of html.matchAll(
     /href="(https:\/\/cwi\.com\.br\/talentos\/oportunidade\/([a-z\d-]+))"/gi,
@@ -13,6 +15,7 @@ export function extrairLinksCwi(html: string): ResumoVaga[] {
   return [...caminhos.values()];
 }
 
+// O resumo identifica a vaga cuja página de detalhes estamos lendo.
 export function extrairDetalheCwi(html: string, resumo: ResumoVaga, empresa: string): VagaColetada {
   const inicio = html.indexOf('<main id="content"');
   if (inicio < 0) throw new Error('Detalhes da vaga não encontrados na CWI.');
@@ -22,6 +25,7 @@ export function extrairDetalheCwi(html: string, resumo: ResumoVaga, empresa: str
     '',
   );
   if (!titulo) throw new Error('Título da vaga não encontrado na CWI.');
+  // Juntamos a modalidade e a descrição ao título para a análise do perfil.
   const modalidade = textoDaPagina(
     trecho.match(/class="pills__pill"[^>]*>([\s\S]*?)<\/span>/i)?.[1] ?? '',
   );

@@ -23,6 +23,7 @@ import { extrairVagasNerdin } from '../integracoes/nerdin.ts';
 import { extrairVagasVagasCom } from '../integracoes/vagas-com.ts';
 import { reconstruirHtmlRaspado } from './leitura-html.ts';
 
+// Este cabeçalho identifica o coletor nas consultas à Catho.
 const agenteCatho = 'Mozilla/5.0 (compatible; JobSignal/1.0)';
 type ReservarBrowserRun = () => Promise<void>;
 
@@ -32,12 +33,15 @@ async function rasparComBrowserRun(
   url: string,
   reservar: ReservarBrowserRun,
 ): Promise<string> {
+  // A reserva no banco coordena o uso do navegador entre tarefas simultâneas.
   await reservar();
+  // Este trecho de JavaScript roda na página da APInfo. Ele marca Home Office e envia o formulário.
   const formularioApinfo = `( () => {
     const formulario = document.querySelector("#form-busca");
     const homeOffice = formulario?.querySelector('input[name="estado[]"][value="HO"]');
     if (formulario && homeOffice) { homeOffice.checked = true; formulario.requestSubmit(); }
   })();`;
+  // Pedimos ao navegador que aguarde os cartões após a busca e devolva apenas esses elementos.
   const resposta = await navegador.quickAction('scrape', {
     url,
     addScriptTag: [{ content: formularioApinfo }],
@@ -51,6 +55,7 @@ async function rasparComBrowserRun(
       `Browser Run APInfo respondeu HTTP ${resposta.status}${detalhe ? `: ${detalhe.slice(0, 200)}` : '.'}`,
     );
   }
+  // A resposta HTTP pode ser válida mesmo que o navegador não tenha conseguido ler os cartões.
   const dados = (await resposta.json()) as {
     success?: boolean;
     errors?: Array<{ message?: string }>;
@@ -63,6 +68,7 @@ async function rasparComBrowserRun(
     throw new Error(
       `Browser Run: ${dados.errors?.[0]?.message ?? 'não foi possível carregar a listagem.'}`,
     );
+  // Reunimos os fragmentos no formato esperado pela função que extrai as vagas.
   const html = reconstruirHtmlRaspado('apinfo', dados.result?.[0]?.results ?? []);
   if (!html) throw new Error('A APInfo não retornou cartões de vagas no Browser Run.');
   return html;
@@ -76,8 +82,10 @@ export async function coletarVagas(
   reservarBrowserRun?: ReservarBrowserRun,
   tipos?: string[],
 ): Promise<VagaColetada[]> {
+  // A página da Inmetrics usa uma leitura específica, embora o endereço pertença à Gupy.
   if (origem.plataforma === 'gupy' && origem.identificador === 'inmetrics')
     return coletarInmetrics(empresa, tipos);
+  // A plataforma reconhecida no cadastro indica qual integração recebe a consulta.
   switch (origem.plataforma) {
     case 'inhire':
       return coletarInhire(empresa, origem.identificador ?? 'mjv', tipos);
@@ -93,6 +101,7 @@ export async function coletarVagas(
   if (origem.plataforma === 'nttdata') {
     return coletarNttData(empresa);
   }
+  // Para a APInfo precisamos tanto do navegador remoto quanto da função que reserva seu uso.
   if (origem.plataforma === 'apinfo') {
     if (!navegador) throw new Error('Serviço Browser Run indisponível para consultar a APInfo.');
     if (!reservarBrowserRun) throw new Error('Limitador de chamadas do Browser Run indisponível.');
@@ -106,6 +115,7 @@ export async function coletarVagas(
       origem.url,
     );
   }
+  // A Catho é consultada diretamente. A mensagem de erro identifica o portal que falhou.
   if (origem.plataforma === 'catho') {
     try {
       return extrairVagasCatho(
@@ -120,6 +130,7 @@ export async function coletarVagas(
       );
     }
   }
+  // Estes sites compartilham a consulta HTTP. Cada um usa um formato de cartão diferente.
   if (['gupy', 'infojobs', 'nerdin', 'geekhunter', 'vagas'].includes(origem.plataforma)) {
     const html = await obterTexto(origem.url, 'html');
     switch (origem.plataforma) {
@@ -135,6 +146,7 @@ export async function coletarVagas(
         return extrairVagasVagasCom(html, empresa, origem.url);
     }
   }
+  // As integrações restantes dependem de um identificador extraído do endereço da fonte.
   if (!origem.identificador) throw new Error('Integração pendente para esta fonte.');
   if (origem.plataforma === 'recrutai') {
     return coletarRecrutai(empresa, origem.url, origem.identificador, tipos);
@@ -142,6 +154,7 @@ export async function coletarVagas(
   if (origem.plataforma === 'ciandt') {
     return coletarVagasLever('ciandt', empresa);
   }
+  // Na CWI, a listagem fornece os links e cada página individual completa os dados da vaga.
   if (origem.plataforma === 'cwi') {
     const resumos = extrairLinksCwi(await obterTexto(origem.url, 'html'));
     const vagas: VagaColetada[] = [];
