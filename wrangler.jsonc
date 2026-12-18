@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "jobsignal",
-  "main": "worker/index.ts",
+  "main": "servidor/entrada.ts",
   "compatibility_date": "2026-10-08",
   "assets": {
     "directory": "./dist/jobsignal/browser",

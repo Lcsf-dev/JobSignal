@@ -10,6 +10,6 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["worker/**/*.ts"],
-  "exclude": ["worker/**/*.test.ts"]
+  "include": ["../servidor/**/*.ts"],
+  "exclude": ["../servidor/**/*.teste.ts"]
 }

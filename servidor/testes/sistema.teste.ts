@@ -1,0 +1,354 @@
+// Exercita a API real com banco descartável, fila em memória e sem acessar serviços externos.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync, readdirSync } from 'node:fs';
+import aplicacao from '../entrada.ts';
+function simular(t) {
+  const banco = new DatabaseSync(':memory:');
+  for (const arquivo of readdirSync('migracoes')
+    .filter((a) => a.endsWith('.sql'))
+    .sort())
+    banco.exec(readFileSync('migracoes/' + arquivo, 'utf8'));
+  const fila = [];
+  const limite = { limit: async () => ({ success: true }) };
+  let consultas = 0;
+  banco.exec(
+    "UPDATE fontes SET ativa=0; UPDATE configuracao SET email_remetente='teste@example.org',email_destinatario='exemplo@example.org',email_ativo=0",
+  );
+  const anterior = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = anterior;
+    banco.close();
+  });
+  const ambiente = {
+    ACESSO_TOKEN: 'x'.repeat(30),
+    LIMITE_API: limite,
+    LIMITE_ACOES: limite,
+    LIMITE_TENTATIVAS: limite,
+    DB: {
+      prepare(sql) {
+        const comando = banco.prepare(sql);
+        let valores = [];
+        return {
+          bind(...args) {
+            valores = args;
+            return this;
+          },
+          first() {
+            consultas++;
+            return comando.get(...valores);
+          },
+          all() {
+            consultas++;
+            return { results: comando.all(...valores) };
+          },
+          run() {
+            consultas++;
+            if (valores.length > 100) throw Error('Limite simulado de 100 parâmetros');
+            return { meta: comando.run(...valores) };
+          },
+        };
+      },
+      batch: async (lista) => {
+        consultas -= lista.length - 1;
+        return lista.map((item) => item.run());
+      },
+    },
+    FILA: { sendBatch: async (itens) => fila.push(...itens) },
+  };
+  const api = async (rota, method = 'GET', dados) => {
+    let r = await aplicacao.fetch(
+      new Request('https://exemplo.test/api/' + rota, {
+        method,
+        headers: { authorization: 'Bearer ' + ambiente.ACESSO_TOKEN },
+        body: JSON.stringify(dados),
+      }),
+      ambiente,
+    );
+    return [r.status, await r.json()];
+  };
+  const executarTarefa = async () => {
+    const item = fila.shift();
+    let acao;
+    await aplicacao.queue(
+      {
+        messages: [
+          {
+            ...item,
+            ack() {
+              acao = 'confirmada';
+            },
+            retry() {
+              acao = 'repetir';
+              fila.push(item);
+            },
+          },
+        ],
+      },
+      ambiente,
+    );
+    return acao;
+  };
+  globalThis.fetch = async () => {
+    throw Error('Internet desabilitada para este teste');
+  };
+
+  return { api, ambiente, executarTarefa, banco, fila, consultas: () => consultas };
+}
+import { horariosDevidos } from '../agendamento/horarios.ts';
+import { classificar } from '../classificacao/classificador.ts';
+import { coletarVagas } from '../coleta/fontes.ts';
+import { identificarOrigem } from '../coleta/origem.ts';
+
+test('recupera o agendamento de ontem sem retroagir após uma edição', () => {
+  const config = {
+    horario_manha: '10:00',
+    horario_noite: '23:58',
+    atualizado_em: '2026-12-10 12:00:00',
+    pausado: 0,
+  };
+  const instante = new Date('2026-12-19T03:00:00Z');
+  assert.deepEqual([...horariosDevidos(config, instante).values()], ['2026-12-18 23:58']);
+  config.atualizado_em = '2026-12-19 02:59:00';
+  assert.equal(horariosDevidos(config, instante).size, 0);
+});
+const apinfo = { nome: 'APInfo', url: 'https://www.apinfo.com/apinfo/inc/list4.cfm' };
+test('bloqueia o acesso sem chave e permite reativar a mesma fonte', async (t) => {
+  const { api, ambiente, banco } = simular(t);
+  assert.equal(
+    (await aplicacao.fetch(new Request('https://exemplo.test/api/estado'), ambiente)).status,
+    401,
+  );
+  assert.equal((await api('fontes', 'POST', apinfo))[0], 201);
+  assert.equal((await api('fontes', 'POST', apinfo))[0], 409);
+  await api('fontes/2', 'DELETE');
+  assert.equal((await api('fontes'))[1].length, 1);
+  assert.equal((await api('fontes', 'POST', apinfo))[0], 201);
+  assert.equal(banco.prepare('SELECT ativa FROM fontes WHERE id=2').get().ativa, 1);
+});
+test('a cota esgotada termina a busca e libera a próxima, inclusive em pausa', async (t) => {
+  const { api, ambiente, executarTarefa, banco, fila } = simular(t);
+  banco.exec('UPDATE configuracao SET pausado=1');
+  await api('fontes', 'POST', apinfo);
+  ambiente.BROWSER = {
+    quickAction: async () => new Response('Browser time limit exceeded for today', { status: 429 }),
+  };
+  assert.equal((await api('executar?fonte=2', 'POST'))[0], 202);
+  assert.equal(await executarTarefa(), 'confirmada');
+  assert.equal(fila.length, 0);
+  const estado = (await api('estado'))[1];
+  assert.equal(estado.ultimaExecucao.estado, 'concluida');
+  assert.equal(estado.ultimaExecucao.erros, 1);
+  assert.equal((await api('executar', 'POST'))[0], 202);
+});
+test('grava 101 vagas em lotes, envia uma mensagem e pagina sem repetir', async (t) => {
+  const { api, ambiente, executarTarefa, banco, consultas } = simular(t);
+  banco.exec('UPDATE configuracao SET email_ativo=1');
+  Object.assign(ambiente, {
+    GMAIL_CLIENT_ID: 'x',
+    GMAIL_CLIENT_SECRET: 'x',
+    GMAIL_REFRESH_TOKEN: 'x',
+  });
+  await api('fontes', 'POST', { nome: 'Teste', url: 'https://jobs.lever.co/exemplo' });
+  let total = 101,
+    envios = 0;
+  globalThis.fetch = async (entrada) => {
+    const url = new URL(entrada);
+    if (url.hostname === 'oauth2.googleapis.com')
+      return Response.json({ access_token: 'simulado' });
+    if (url.hostname === 'gmail.googleapis.com') {
+      envios++;
+      return Response.json({ id: 'simulado' });
+    }
+    assert.equal(url.hostname, 'api.lever.co');
+    const inicio = Number(url.searchParams.get('skip'));
+    return Response.json(
+      Array.from({ length: Math.min(20, Math.max(0, total - inicio)) }, (_, i) => ({
+        id: String(inicio + i),
+        text: 'Desenvolvedor Junior',
+        hostedUrl: 'https://example.org/' + (inicio + i),
+        workplaceType: 'remote',
+        categories: { location: 'Brazil' },
+      })),
+    );
+  };
+  async function buscar() {
+    assert.equal((await api('executar', 'POST'))[0], 202);
+    const inicio = consultas();
+    assert.equal(await executarTarefa(), 'confirmada');
+    assert.ok(consultas() - inicio < 50);
+  }
+  await buscar();
+  assert.equal(envios, 1);
+  assert.equal(banco.prepare('select count(notificada_em) as total from vagas').get().total, 101);
+  const primeira = (await api('vagas?tamanho=100'))[1];
+  assert.equal(primeira.length, 101);
+  assert.equal((await api('vagas?pagina=1&tamanho=100'))[1][0].id, primeira[100].id);
+  await api('vagas/1', 'PATCH', { acompanhamento: 'candidatura' });
+  await buscar();
+  assert.equal(envios, 1);
+  assert.equal((await api('vagas?arquivadas=1'))[1].length, 1);
+  await api('vagas/1', 'PATCH', { acompanhamento: 'novo' });
+  assert.equal((await api('estado'))[1].vagasElegiveis, 101);
+  assert.equal((await api('estado'))[1].novas, 100);
+  total = 0;
+  await buscar();
+  assert.equal((await api('estado'))[1].vagasElegiveis, 101);
+  await buscar();
+  assert.equal((await api('estado'))[1].vagasElegiveis, 0);
+  total = 1;
+  await buscar();
+  assert.equal((await api('estado'))[1].vagasElegiveis, 1);
+  assert.equal(envios, 1);
+});
+test('evita aprovar vendas, modalidade híbrida, negação e domínio brasileiro', () => {
+  for (const [titulo, localidade, descricao] of [
+    ['Programa Trainee de Vendas', 'Remoto Brasil', ''],
+    ['Desenvolvedor Júnior', 'Brasil', 'Não oferecemos trabalho remoto.'],
+    ['Analista de Sistemas Júnior', 'Hybrid Brazil', 'Equipe de trabalho remoto'],
+    ['Desenvolvedor Junior', 'Remoto', 'Contato via exemplo.com.br'],
+  ]) {
+    assert.notEqual(
+      classificar({ titulo, localidade, descricao }, ['analista_junior', 'junior', 'trainee'])
+        .classificacao,
+      'elegivel',
+    );
+  }
+});
+test('Recrut.ai consulta detalhes de estagiário', async (t) => {
+  simular(t);
+  globalThis.fetch = async (entrada) =>
+    String(entrada).includes('public-jobs')
+      ? Response.json({
+          html: '<h5><span>ABC123</span>Estagiário de TI</h5><a href="/job/ABC123">VER OPORTUNIDADE</a>',
+        })
+      : new Response('Descrição da Vaga Remoto Brasil');
+  assert.equal(
+    (await coletarVagas(identificarOrigem('https://datum.jobs.recrut.ai/'), 'Teste')).length,
+    1,
+  );
+});
+
+test('o perfil mantém remoto nacional e aplica UFs a presencial e híbrido', () => {
+  const perfil = {
+    modalidades: ['remoto', 'hibrido', 'presencial'],
+    estados: ['RJ', 'SP'],
+    noturnas: false,
+  };
+  function analisar(titulo, localidade, descricao = 'Desenvolvimento de software no Brasil') {
+    return classificar(
+      { titulo, localidade, descricao },
+      ['pleno', 'senior', 'lider_tecnico'],
+      undefined,
+      perfil,
+    );
+  }
+  assert.equal(analisar('Desenvolvedora Plena', 'Remoto · Minas Gerais').classificacao, 'elegivel');
+  assert.equal(
+    analisar('Desenvolvedor Sênior', 'Híbrido · Minas Gerais').classificacao,
+    'descartada',
+  );
+  assert.equal(analisar('Desenvolvedor SR', 'Híbrido · Rio de Janeiro').classificacao, 'elegivel');
+  assert.equal(analisar('Tech Lead', 'Presencial · SP').classificacao, 'elegivel');
+  assert.equal(analisar('Líder Técnico', 'Presencial · Brasil').classificacao, 'pendente');
+  assert.equal(analisar('Tech Lead', 'Presencial · BA').classificacao, 'descartada');
+  perfil.noturnas = true;
+  assert.equal(analisar('Analista de TI Pleno', 'Remoto · Brasil').classificacao, 'pendente');
+  assert.equal(
+    analisar('Analista de TI Pleno', 'Remoto · Brasil', 'Trabalho no turno noturno').classificacao,
+    'elegivel',
+  );
+});
+test('a API filtra modalidade, nível e turno, sem excluir remotas pela UF', async (t) => {
+  const { api, banco } = simular(t);
+  const configuracao = (await api('estado'))[1].configuracao;
+  const dados = {
+    ...configuracao,
+    pausado: false,
+    email_ativo: false,
+    incluir_pcd: false,
+    incluir_mulheres: true,
+    tipos: ['pleno', 'senior', 'lider_tecnico'],
+    perfil: { modalidades: ['remoto', 'presencial'], estados: ['SP'], noturnas: true },
+  };
+  assert.equal((await api('configuracao', 'PUT', dados))[0], 200);
+  assert.deepEqual((await api('estado'))[1].configuracao.perfil, dados.perfil);
+  assert.equal(
+    (
+      await api('configuracao', 'PUT', { ...dados, perfil: { ...dados.perfil, estados: ['ZZ'] } })
+    )[0],
+    400,
+  );
+  for (const [id, modalidade, uf] of [
+    [1, 'remoto', 'MG'],
+    [2, 'presencial', 'SP'],
+    [3, 'presencial', 'MG'],
+  ]) {
+    banco
+      .prepare(
+        "INSERT INTO vagas(fonte_id,id_externo,titulo,empresa,url,tipo,classificacao,motivo,modalidade,estados,noturna) VALUES(1,?,'Tech Lead','Exemplo',?,'lider_tecnico','elegivel','Teste',?,?,1)",
+      )
+      .run(String(id), 'https://example.org/' + id, modalidade, uf);
+  }
+  assert.equal((await api('vagas?tipo=lider_tecnico&noturna=1&uf=SP'))[1].length, 2);
+  assert.equal((await api('vagas?modalidade=presencial&uf=SP'))[1][0].id, 2);
+  assert.equal((await api('vagas?tipo=senior'))[1].length, 0);
+});
+
+test('links iguais em fontes diferentes são sinalizados e enviados uma única vez', async (t) => {
+  const { api, ambiente, banco, executarTarefa } = simular(t);
+  banco.exec('UPDATE configuracao SET email_ativo=1');
+  Object.assign(ambiente, {
+    GMAIL_CLIENT_ID: 'teste',
+    GMAIL_CLIENT_SECRET: 'teste',
+    GMAIL_REFRESH_TOKEN: 'teste',
+  });
+  await api('fontes', 'POST', { nome: 'Exemplo', url: 'https://jobs.lever.co/exemplo' });
+  banco.exec(
+    "INSERT INTO vagas(fonte_id,id_externo,titulo,empresa,url,classificacao,motivo) VALUES(1,'1','Dev Junior','Modelo','https://example.org/vaga','elegivel','Teste')",
+  );
+  let envios = 0;
+  globalThis.fetch = async (entrada) => {
+    const url = new URL(entrada);
+    if (url.hostname === 'oauth2.googleapis.com')
+      return Response.json({ access_token: 'simulado' });
+    if (url.hostname === 'gmail.googleapis.com') {
+      envios++;
+      return Response.json({ id: 'simulado' });
+    }
+    return Response.json([
+      {
+        id: '2',
+        text: 'Desenvolvedor Junior',
+        hostedUrl: 'https://example.org/vaga',
+        workplaceType: 'remote',
+        categories: { location: 'Brazil' },
+      },
+    ]);
+  };
+  for (let i = 0; i < 2; i++) {
+    await api('executar', 'POST');
+    await executarTarefa();
+  }
+  assert.equal(envios, 1);
+  assert.equal((await api('vagas'))[1][0].repeticoes, 1);
+  assert.equal(
+    banco.prepare('select sum(email_total_vagas) as total from execucoes').get().total,
+    1,
+  );
+});
+test('os níveis do perfil chegam à seleção de detalhes da Recrut.ai', async (t) => {
+  simular(t);
+  globalThis.fetch = async (entrada) =>
+    String(entrada).includes('public-jobs')
+      ? Response.json({
+          html: '<h5><span>ABC123</span>Tech Lead</h5><a href="/job/ABC123">VER OPORTUNIDADE</a>',
+        })
+      : new Response('Descrição da Vaga Remoto Brasil');
+  const origem = identificarOrigem('https://datum.jobs.recrut.ai/');
+  assert.equal(
+    (await coletarVagas(origem, 'Teste', undefined, undefined, ['lider_tecnico'])).length,
+    1,
+  );
+});
