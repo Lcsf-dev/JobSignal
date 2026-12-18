@@ -1,8 +1,11 @@
+// Estes testes usam anúncios fictícios para avaliar as regras sem acessar sites ou o banco.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { classificar, type TipoVaga, type VagaColetada } from '../classificacao/classificador.ts';
 
+// O conjunto de níveis ativos representa as escolhas da pessoa no painel.
 const tipos: TipoVaga[] = ['estagio', 'trainee', 'junior', 'analista_junior'];
+// O auxiliar preenche os dados comuns para que cada teste altere só a característica de interesse.
 function vaga(
   titulo: string,
   localidade = 'Remoto - Brasil',
@@ -18,18 +21,21 @@ function vaga(
   };
 }
 
+// Variamos a escrita do nível para verificar se abreviações produzem o mesmo resultado.
 test('reconhece variações de júnior e analista júnior', () => {
   assert.equal(classificar(vaga('Desenvolvedor Jr.'), tipos).tipo, 'junior');
   assert.equal(classificar(vaga('Analista de Dados Júnior'), tipos).tipo, 'analista_junior');
   assert.equal(classificar(vaga('Analista Junior de Sistemas'), tipos).tipo, 'analista_junior');
 });
 
+// Habilitar um dos dois níveis não deve incluir automaticamente o outro.
 test('estágio e trainee são opções independentes', () => {
   assert.equal(classificar(vaga('Estágio em QA'), tipos).tipo, 'estagio');
   assert.equal(classificar(vaga('Trainee de Infraestrutura'), tipos).tipo, 'trainee');
   assert.equal(classificar(vaga('Estágio em QA'), ['junior']).classificacao, 'descartada');
 });
 
+// Remoto e Brasil são critérios independentes. Retiramos uma evidência de cada vez.
 test('não aprova vaga sem confirmação de remoto e Brasil', () => {
   assert.equal(
     classificar(vaga('Desenvolvedor Júnior', 'São Paulo', 'Desenvolvimento de software'), tipos)
@@ -49,6 +55,7 @@ test('não aprova vaga sem confirmação de remoto e Brasil', () => {
   );
 });
 
+// A justificativa precisa identificar a condição que impediu a aprovação.
 test('explica a modalidade presencial ou híbrida identificada', () => {
   const resultado = classificar(
     vaga('Analista de Testes Júnior (Híbrido)', 'São Bernardo do Campo - SP'),
@@ -65,6 +72,7 @@ test('explica a modalidade presencial ou híbrida identificada', () => {
   );
 });
 
+// Uma mensagem genérica de inclusão pode aparecer em uma vaga aberta a todos.
 test('não confunde menção inclusiva com vaga exclusiva para PCD', () => {
   assert.equal(
     classificar(
@@ -90,6 +98,7 @@ test('não confunde menção inclusiva com vaga exclusiva para PCD', () => {
   );
 });
 
+// Ao incluir uma vaga afirmativa, o cartão ainda precisa do marcador correspondente.
 test('permite incluir vaga afirmativa para PcD e exibe o marcador', () => {
   const resultado = classificar(
     vaga(
@@ -104,6 +113,7 @@ test('permite incluir vaga afirmativa para PcD e exibe o marcador', () => {
   assert.deepEqual(resultado.marcadores, ['pcd']);
 });
 
+// Comparamos o efeito de mudar a preferência mantendo o anúncio.
 test('filtra vagas afirmativas para mulheres conforme a preferência', () => {
   const oportunidade = vaga('Analista de Dados Júnior - Vaga afirmativa para mulheres');
   const incluída = classificar(oportunidade, tipos, { incluirPcd: false, incluirMulheres: true });
@@ -114,6 +124,7 @@ test('filtra vagas afirmativas para mulheres conforme a preferência', () => {
   assert.match(excluída.motivo, /desativada nos filtros/);
 });
 
+// A área da empresa por si só não comprova que as tarefas do cargo sejam de tecnologia.
 test('não aceita estágio de RH de uma empresa de software', () => {
   assert.equal(classificar(vaga('Estágio em RH'), tipos).classificacao, 'descartada');
 });

@@ -1,3 +1,4 @@
+// Simulamos as respostas dos portais para testar paginação, falhas e identificação dos anúncios.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { coletarVagas } from '../coleta/fontes.ts';
@@ -8,6 +9,7 @@ import { montarLinkInhire } from '../integracoes/inhire.ts';
 import { classificar } from '../classificacao/classificador.ts';
 
 const tipos = ['estagio', 'trainee', 'junior', 'analista_junior'] as const;
+// Estes endereços servem como entradas para reconhecer a plataforma de cada empresa.
 const enderecos = {
   inhire: 'https://mjv.inhire.app/vagas?utm_source=exemplo',
   compleo: 'https://ebix.compleo.com.br/?utm_source=exemplo',
@@ -17,6 +19,7 @@ const enderecos = {
   foursys: 'https://foursys.com.br/carreiras?app=preferencias&tipo_1=sim',
 };
 
+// Substituímos fetch apenas durante o teste e restauramos a função original mesmo se uma verificação falhar.
 async function simular<T>(responder: typeof fetch, executar: () => Promise<T>): Promise<T> {
   const anterior = globalThis.fetch;
   globalThis.fetch = (entrada, opcoes) => {
@@ -30,10 +33,12 @@ async function simular<T>(responder: typeof fetch, executar: () => Promise<T>): 
   }
 }
 
+// Centralizamos a conversão para URL para poder inspecionar o domínio e os parâmetros de cada pedido.
 function endereco(entrada: RequestInfo | URL): URL {
   return new URL(entrada instanceof Request ? entrada.url : String(entrada));
 }
 
+// Um endereço salvo pode conter parâmetros dispensáveis que não identificam a vaga.
 test('reconhece os cinco cadastros pendentes e remove parâmetros de rastreamento', () => {
   for (const [plataforma, url] of Object.entries(enderecos)) {
     const origem = identificarOrigem(url);
@@ -48,6 +53,7 @@ test('reconhece os cinco cadastros pendentes e remove parâmetros de rastreament
   assert.equal(identificarOrigem('https://www.ibm.com/br-pt/contato').plataforma, 'pendente');
 });
 
+// A lista completa e as páginas individuais exigem requisições diferentes. Conferimos quando cada uma ocorre.
 test('InHire lê a listagem completa e busca detalhes apenas para títulos iniciais', async () => {
   const chamadas: string[] = [];
   const vagas = await simular(
@@ -94,6 +100,7 @@ test('InHire lê a listagem completa e busca detalhes apenas para títulos inici
   assert.equal(classificar(vagas[1]!, [...tipos]).classificacao, 'descartada');
 });
 
+// A mesma plataforma precisa manter separados os anúncios de empresas distintas.
 test('InHire reconhece a Dataside e usa sua empresa na listagem, nos detalhes e nos links', async () => {
   const origem = identificarOrigem('https://dataside.inhire.app/vagas/?utm_source=exemplo');
   assert.deepEqual(origem, {
@@ -138,6 +145,7 @@ test('InHire reconhece a Dataside e usa sua empresa na listagem, nos detalhes e 
   assert.equal(classificar(vagas[0]!, [...tipos]).classificacao, 'descartada');
 });
 
+// A parte legível do link pode variar, mas o identificador deve apontar sempre para a mesma vaga.
 test('link InHire inclui o título na rota da vaga e mantém o identificador original', () => {
   assert.equal(
     montarLinkInhire('90be4a6d-f198-49bc-a836-8e723c7c4c76', 'Estágio em Inovação'),
@@ -151,6 +159,7 @@ test('link InHire inclui o título na rota da vaga e mantém o identificador ori
   assert.throws(() => montarLinkInhire('../outra', 'Estágio em TI'), /inválido/);
 });
 
+// Uma lista vazia confirmada é diferente de um formato de resposta que deixou de ser reconhecido.
 test('InHire distingue listagem vazia de mudança de formato e de vaga encerrada', async () => {
   await simular(
     async () => Response.json({ jobsPage: [] }),
@@ -183,6 +192,7 @@ test('InHire distingue listagem vazia de mudança de formato e de vaga encerrada
   );
 });
 
+// Criamos registros com identificador e país controlados para testar as páginas da Capgemini.
 function anuncioCapgemini(id: number, pais = 'pt-br') {
   return {
     id: `vaga-${id}`,
@@ -194,6 +204,7 @@ function anuncioCapgemini(id: number, pais = 'pt-br') {
   };
 }
 
+// Variamos as páginas e deixamos a modalidade ausente para conferir que ela não seja inventada.
 test('Capgemini percorre páginas, preserva IDs e não presume modalidade remota', async () => {
   const chamadas: string[] = [];
   const vagas = await simular(
@@ -220,6 +231,7 @@ test('Capgemini percorre páginas, preserva IDs e não presume modalidade remota
   assert.equal(vagas[0]?.publicadaEm, undefined);
 });
 
+// Estes exemplos simulam falhas que poderiam fazer uma lista parcial parecer completa.
 test('Capgemini rejeita país incorreto, página repetida, resposta incompleta e link externo', async () => {
   for (const [dados, mensagem] of [
     [{ count: 1, data: [anuncioCapgemini(1, 'en-us')] }, /fora do filtro brasileiro/],
@@ -239,6 +251,7 @@ test('Capgemini rejeita país incorreto, página repetida, resposta incompleta e
   }
 });
 
+// O início e a quantidade controlam quais itens aparecem na página simulada da IBM.
 function respostaIbm(inicio: number, quantidade: number, pais = 'Brazil') {
   return {
     timed_out: false,
@@ -260,6 +273,7 @@ function respostaIbm(inicio: number, quantidade: number, pais = 'Brazil') {
   };
 }
 
+// A quantidade anunciada pelo portal pode ser limitada. Conferimos quais páginas foram lidas.
 test('IBM pagina mesmo com total limitado e confirma país em cada anúncio', async () => {
   const deslocamentos: number[] = [];
   const vagas = await simular(
@@ -278,6 +292,7 @@ test('IBM pagina mesmo com total limitado e confirma país em cada anúncio', as
   assert.equal(classificar(vagas[0]!, [...tipos]).classificacao, 'pendente');
 });
 
+// Uma resposta inválida deve interromper a coleta antes de atualizar o histórico.
 test('IBM não registra busca incompleta ou país incorreto como sucesso', async () => {
   for (const [dados, mensagem] of [
     [respostaIbm(0, 1, 'Germany'), /fora do Brasil/],
@@ -294,6 +309,7 @@ test('IBM não registra busca incompleta ou país incorreto como sucesso', async
   }
 });
 
+// Uma menção a trabalho remoto no texto não deve apagar a modalidade híbrida informada.
 test('IBM preserva a modalidade híbrida mesmo se a descrição mencionar trabalho remoto', async () => {
   const dados = respostaIbm(0, 1);
   dados.hits.hits[0]!._source.field_keyword_17 = 'Hybrid';
@@ -308,10 +324,12 @@ test('IBM preserva a modalidade híbrida mesmo se a descrição mencionar trabal
   );
 });
 
+// O cartão fictício permite mudar identificador e título mantendo a estrutura HTML da Compleo.
 function cartaoCompleo(id: number, titulo: string): string {
   return `<h5 class="titulo-vaga">${titulo}</h5><h5 class="local-vaga">Local: Brasil</h5><a href="/Visualizar/${id}">Visualizar Vaga</a>`;
 }
 
+// Conferimos se caracteres codificados no HTML chegam legíveis ao classificador.
 test('Compleo reconhece anúncios, entidades e paginação do portal', () => {
   const pagina = extrairPaginaCompleo(
     cartaoCompleo(12, 'Est&aacute;gio em TI') + '<a data-pagina="2">Próxima</a>',
@@ -327,6 +345,7 @@ test('Compleo reconhece anúncios, entidades e paginação do portal', () => {
   );
 });
 
+// Contamos as consultas para verificar se apenas os títulos relevantes geram pedidos de detalhes.
 test('Compleo percorre páginas e busca detalhes dos títulos iniciais', async () => {
   const chamadas: string[] = [];
   const vagas = await simular(
@@ -353,6 +372,7 @@ test('Compleo percorre páginas e busca detalhes dos títulos iniciais', async (
   assert.equal(classificar(vagas[0]!, [...tipos]).classificacao, 'elegivel');
 });
 
+// O portal precisa fornecer uma indicação reconhecível de que a pesquisa veio vazia.
 test('Compleo aceita somente vazio confirmado pelo portal e rejeita repetição', async () => {
   await simular(
     async () =>
@@ -376,10 +396,12 @@ test('Compleo aceita somente vazio confirmado pelo portal e rejeita repetição'
   );
 });
 
+// Cada cartão de exemplo controla a modalidade de uma vaga da Foursys.
 function cartaoFoursys(id: number, titulo: string, modalidade: string): string {
   return `<article class="cr-vagas-card"><span class="cr-vagas-card__level">Júnior</span><h3 class="cr-vagas-card__title">${titulo}</h3><p class="cr-vagas-card__location"><svg><path /></svg>São Paulo - Brasil</p><span class="cr-vagas-card__tag cr-vagas-card__tag--blue">${modalidade}</span><a class="cr-vagas-card__link" href="https://www.linkedin.com/jobs/view/${id}">Ver vaga</a></article>`;
 }
 
+// Colocamos anúncios próximos para detectar se os dados de um vazam para o outro.
 test('Foursys mantém modalidade de cada cartão e usa ID do anúncio original', () => {
   const vagas = extrairFoursys(
     cartaoFoursys(123, 'Desenvolvedor Júnior', 'Remoto') +
@@ -393,6 +415,7 @@ test('Foursys mantém modalidade de cada cartão e usa ID do anúncio original',
   assert.throws(() => extrairFoursys('<p>Portal alterado</p>', 'FOURSYS'), /não encontrados/);
 });
 
+// A consulta deve obter os dados na página da empresa, sem abrir o destino de candidatura.
 test('Foursys é consultada sem abrir LinkedIn e sem usar navegador pago', async () => {
   await simular(
     async (entrada) => {
@@ -405,6 +428,7 @@ test('Foursys é consultada sem abrir LinkedIn e sem usar navegador pago', async
   );
 });
 
+// Uma página de espera pode responder com código 202 sem ter entregue a lista de vagas.
 test('resposta de desafio HTTP 202 e falha HTTP não viram listagem vazia', async () => {
   for (const status of [202, 403, 429]) {
     await simular(
@@ -419,6 +443,7 @@ test('resposta de desafio HTTP 202 e falha HTTP não viram listagem vazia', asyn
   }
 });
 
+// Uma mudança de endereço precisa passar pelas regras da integração antes de ser seguida.
 test('redirecionamento não é seguido nem tratado como sucesso', async () => {
   let chamadas = 0;
   await simular(
@@ -436,6 +461,7 @@ test('redirecionamento não é seguido nem tratado como sucesso', async () => {
   );
 });
 
+// Nenhum título compatível significa que não há motivo para consultar páginas individuais.
 test('DATUM sem títulos iniciais retorna zero sem consultar anúncios plenos ou seniores', async () => {
   let chamadas = 0;
   await simular(

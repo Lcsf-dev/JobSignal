@@ -4,23 +4,28 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import aplicacao from '../entrada.ts';
+// Cada cenário recebe sua própria aplicação simulada com banco, fila e limites independentes.
 function simular(t) {
   const banco = new DatabaseSync(':memory:');
+  // Executamos as migrações na ordem dos arquivos para criar a mesma estrutura esperada pelo servidor.
   for (const arquivo of readdirSync('migracoes')
     .filter((a) => a.endsWith('.sql'))
     .sort())
     banco.exec(readFileSync('migracoes/' + arquivo, 'utf8'));
+  // A lista em memória representa mensagens que ainda não foram processadas.
   const fila = [];
   const limite = { limit: async () => ({ success: true }) };
   let consultas = 0;
   banco.exec(
     "UPDATE fontes SET ativa=0; UPDATE configuracao SET email_remetente='teste@example.org',email_destinatario='exemplo@example.org',email_ativo=0",
   );
+  // Guardamos a função de rede original para restaurá-la ao encerrar o cenário.
   const anterior = globalThis.fetch;
   t.after(() => {
     globalThis.fetch = anterior;
     banco.close();
   });
+  // Este objeto imita os recursos que a Cloudflare fornece ao Worker.
   const ambiente = {
     ACESSO_TOKEN: 'x'.repeat(30),
     LIMITE_API: limite,
@@ -45,11 +50,13 @@ function simular(t) {
           },
           run() {
             consultas++;
+            // O limite artificial revela operações que tentam enviar parâmetros demais de uma vez.
             if (valores.length > 100) throw Error('Limite simulado de 100 parâmetros');
             return { meta: comando.run(...valores) };
           },
         };
       },
+      // Os comandos em lote usam o mesmo banco temporário para que as alterações possam ser verificadas.
       batch: async (lista) => {
         consultas -= lista.length - 1;
         return lista.map((item) => item.run());
@@ -57,6 +64,7 @@ function simular(t) {
     },
     FILA: { sendBatch: async (itens) => fila.push(...itens) },
   };
+  // O auxiliar envia pedidos à entrada real da API sem abrir uma porta de rede.
   const api = async (rota, method = 'GET', dados) => {
     let r = await aplicacao.fetch(
       new Request('https://exemplo.test/api/' + rota, {
@@ -68,6 +76,7 @@ function simular(t) {
     );
     return [r.status, await r.json()];
   };
+  // Retiramos uma mensagem da fila simulada e acompanhamos o processamento pelo Worker.
   const executarTarefa = async () => {
     const item = fila.shift();
     let acao;
@@ -101,6 +110,7 @@ import { classificar } from '../classificacao/classificador.ts';
 import { coletarVagas } from '../coleta/fontes.ts';
 import { identificarOrigem } from '../coleta/origem.ts';
 
+// Simulamos a virada do dia e uma alteração nas preferências para testar os limites da agenda.
 test('recupera o agendamento de ontem sem retroagir após uma edição', () => {
   const config = {
     horario_manha: '10:00',
@@ -113,7 +123,9 @@ test('recupera o agendamento de ontem sem retroagir após uma edição', () => {
   config.atualizado_em = '2026-12-19 02:59:00';
   assert.equal(horariosDevidos(config, instante).size, 0);
 });
+// O endereço serve de entrada para os testes de cadastro e de limite de uso do navegador.
 const apinfo = { nome: 'APInfo', url: 'https://www.apinfo.com/apinfo/inc/list4.cfm' };
+// Exercitamos a proteção da API e o reaproveitamento de uma fonte removida.
 test('bloqueia o acesso sem chave e permite reativar a mesma fonte', async (t) => {
   const { api, ambiente, banco } = simular(t);
   assert.equal(
@@ -127,6 +139,7 @@ test('bloqueia o acesso sem chave e permite reativar a mesma fonte', async (t) =
   assert.equal((await api('fontes', 'POST', apinfo))[0], 201);
   assert.equal(banco.prepare('SELECT ativa FROM fontes WHERE id=2').get().ativa, 1);
 });
+// Uma falha definitiva precisa liberar a próxima execução, inclusive se a agenda estiver pausada.
 test('a cota esgotada termina a busca e libera a próxima, inclusive em pausa', async (t) => {
   const { api, ambiente, executarTarefa, banco, fila } = simular(t);
   banco.exec('UPDATE configuracao SET pausado=1');
@@ -142,6 +155,7 @@ test('a cota esgotada termina a busca e libera a próxima, inclusive em pausa', 
   assert.equal(estado.ultimaExecucao.erros, 1);
   assert.equal((await api('executar', 'POST'))[0], 202);
 });
+// O volume de 101 vagas ultrapassa um lote e ajuda a detectar repetições entre páginas.
 test('grava 101 vagas em lotes, envia uma mensagem e pagina sem repetir', async (t) => {
   const { api, ambiente, executarTarefa, banco, consultas } = simular(t);
   banco.exec('UPDATE configuracao SET email_ativo=1');
@@ -202,6 +216,7 @@ test('grava 101 vagas em lotes, envia uma mensagem e pagina sem repetir', async 
   assert.equal((await api('estado'))[1].vagasElegiveis, 1);
   assert.equal(envios, 1);
 });
+// Os exemplos contêm palavras ambíguas que isoladamente poderiam causar aprovações indevidas.
 test('evita aprovar vendas, modalidade híbrida, negação e domínio brasileiro', () => {
   for (const [titulo, localidade, descricao] of [
     ['Programa Trainee de Vendas', 'Remoto Brasil', ''],
@@ -216,6 +231,7 @@ test('evita aprovar vendas, modalidade híbrida, negação e domínio brasileiro
     );
   }
 });
+// A seleção de detalhes precisa reconhecer a forma escrita do cargo de estágio.
 test('Recrut.ai consulta detalhes de estagiário', async (t) => {
   simular(t);
   globalThis.fetch = async (entrada) =>
@@ -230,6 +246,7 @@ test('Recrut.ai consulta detalhes de estagiário', async (t) => {
   );
 });
 
+// Usamos o mesmo perfil para observar a diferença entre trabalho remoto e presença física.
 test('o perfil mantém remoto nacional e aplica UFs a presencial e híbrido', () => {
   const perfil = {
     modalidades: ['remoto', 'hibrido', 'presencial'],
@@ -260,6 +277,7 @@ test('o perfil mantém remoto nacional e aplica UFs a presencial e híbrido', ()
     'elegivel',
   );
 });
+// Verificamos o resultado devolvido pela API depois de combinar os filtros na mesma consulta.
 test('a API filtra modalidade, nível e turno, sem excluir remotas pela UF', async (t) => {
   const { api, banco } = simular(t);
   const configuracao = (await api('estado'))[1].configuracao;
@@ -296,6 +314,7 @@ test('a API filtra modalidade, nível e turno, sem excluir remotas pela UF', asy
   assert.equal((await api('vagas?tipo=senior'))[1].length, 0);
 });
 
+// Duas fontes podem apontar para o mesmo endereço. O painel indica a repetição e o resumo evita duplicá-la.
 test('links iguais em fontes diferentes são sinalizados e enviados uma única vez', async (t) => {
   const { api, ambiente, banco, executarTarefa } = simular(t);
   banco.exec('UPDATE configuracao SET email_ativo=1');
@@ -338,6 +357,7 @@ test('links iguais em fontes diferentes são sinalizados e enviados uma única v
     1,
   );
 });
+// A escolha do perfil deve chegar à integração que decide quais páginas de detalhes abrir.
 test('os níveis do perfil chegam à seleção de detalhes da Recrut.ai', async (t) => {
   simular(t);
   globalThis.fetch = async (entrada) =>

@@ -1,3 +1,4 @@
+// Os exemplos de HTML e JSON reproduzem formatos dos sites para testar os leitores localmente.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { classificar } from '../classificacao/classificador.ts';
@@ -17,6 +18,7 @@ import { extrairVagasNerdin } from '../integracoes/nerdin.ts';
 import { extrairVagasVagasCom } from '../integracoes/vagas-com.ts';
 import { reconstruirHtmlRaspado, textoDaPagina } from '../coleta/leitura-html.ts';
 
+// O reconhecimento do endereço determina qual integração será chamada na coleta.
 test('identifica as fontes cadastradas do JobSignal', () => {
   assert.equal(identificarOrigem('https://datum.jobs.recrut.ai/').plataforma, 'recrutai');
   assert.equal(
@@ -69,6 +71,7 @@ test('identifica as fontes cadastradas do JobSignal', () => {
   );
 });
 
+// As respostas de páginas consecutivas permitem conferir o avanço da consulta na Lever.
 test('usa a API Lever paginada para consultar as vagas públicas da CI&T', async () => {
   const chamadas: string[] = [];
   const vagaLever = (id: number) => ({
@@ -105,6 +108,7 @@ test('usa a API Lever paginada para consultar as vagas públicas da CI&T', async
   }
 });
 
+// Verificamos tanto a data original quanto o descarte de registros inativos.
 test('guarda a data publicada pela Remotar e ignora vagas inativas', () => {
   const vaga = interpretarVagaRemotar(
     {
@@ -124,6 +128,7 @@ test('guarda a data publicada pela Remotar e ignora vagas inativas', () => {
   );
 });
 
+// O conteúdo incorporado à página deve ser tratado como dados, sem executar o código do portal.
 test('extrai vagas e detalhes da listagem Recrut.ai sem executar HTML', () => {
   const html =
     '<div><h5><span>AB1234</span><br />Analista de Sistemas Júnior</h5><a href="/mginfo/job/AB1234">VER OPORTUNIDADE</a></div>';
@@ -139,6 +144,7 @@ test('extrai vagas e detalhes da listagem Recrut.ai sem executar HTML', () => {
   assert.match(vaga.localidade, /Remoto/);
 });
 
+// O texto lido pode incluir entidades HTML que precisam virar caracteres comuns.
 test('normaliza HTML de detalhe da CWI e entidades comuns', () => {
   const pagina =
     '<main id="content"><h1>Oportunidade: Desenvolvedor(a) Java</h1><span class="pills__pill">Remoto</span><p>Trabalhe no Brasil &amp; evolua.</p></main>';
@@ -153,6 +159,7 @@ test('normaliza HTML de detalhe da CWI e entidades comuns', () => {
   assert.match(textoDaPagina('Brasil &amp; vagas'), /Brasil & vagas/);
 });
 
+// A Gupy guarda dados estruturados no HTML. A modalidade deve sobreviver à conversão.
 test('lê os dados públicos embutidos da Gupy e preserva modalidade e localidade', () => {
   const html =
     '<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"initialJobList":{"data":[{"id":123,"name":"Estágio em Desenvolvimento","jobUrl":"/job/123","workplaceType":"remote","city":"São Paulo","state":"SP","country":"Brazil","description":"TI"}]}}}}</script>';
@@ -162,6 +169,7 @@ test('lê os dados públicos embutidos da Gupy e preserva modalidade e localidad
   assert.match(vaga?.localidade ?? '', /Brasil/);
 });
 
+// Os leitores recebem cartões de formatos diferentes e devolvem campos equivalentes.
 test('extrai anúncios das listagens públicas dos sete portais estáticos restantes', () => {
   const infojobs =
     '<div id="vacancy123456" data-id="123456" class="js_vacancyLoad"><a data-href="/vaga-de-estagio-ti__123456.aspx"></a><h2 class="js_vacancyTitle">Estágio em TI</h2></div>';
@@ -205,6 +213,7 @@ test('extrai anúncios das listagens públicas dos sete portais estáticos resta
   );
 });
 
+// O navegador devolve fragmentos. A reconstrução precisa preservar os sinais usados pelos leitores.
 test('reconstrói os cartões internos do Browser Run para Catho e APInfo', () => {
   const cathoHtml = reconstruirHtmlRaspado('catho', [
     {
@@ -231,6 +240,7 @@ test('reconstrói os cartões internos do Browser Run para Catho e APInfo', () =
   assert.match(vagaApinfo[0]?.localidade ?? '', /Home Office/);
 });
 
+// Conferimos como a consulta direta se identifica ao site antes de ler os cartões.
 test('consulta Catho com agente identificado e lê vagas sem usar Browser Run', async () => {
   const url = 'https://www.catho.com.br/vagas/ti/rio-de-janeiro-rj/';
   const html =
@@ -250,6 +260,7 @@ test('consulta Catho com agente identificado e lê vagas sem usar Browser Run', 
   }
 });
 
+// O coletor antigo fica restrito aos testes para preservar exemplos de comportamento anterior.
 test('adaptador legado GeckoAPI preserva identificadores, sem participar da busca automática', async () => {
   const url = 'https://www.catho.com.br/vagas/ti/rio-de-janeiro-rj/';
   const chamadas: number[] = [];
@@ -296,6 +307,7 @@ test('adaptador legado GeckoAPI preserva identificadores, sem participar da busc
   }
 });
 
+// Uma falha por falta de créditos não pode ser confundida com uma consulta sem anúncios.
 test('informa falta de créditos da GeckoAPI sem registrar zero vagas', async () => {
   const url = 'https://www.catho.com.br/vagas/ti/rio-de-janeiro-rj/';
   const fetchAnterior = globalThis.fetch;
@@ -311,6 +323,7 @@ test('informa falta de créditos da GeckoAPI sem registrar zero vagas', async ()
   }
 });
 
+// Ao receber um bloqueio, a integração atual deve explicar o erro sem chamar serviços extras.
 test('mostra o bloqueio HTTP da Catho sem acionar GeckoAPI ou Browser Run', async () => {
   const url = 'https://www.catho.com.br/vagas/ti/rio-de-janeiro-rj/';
   const fetchAnterior = globalThis.fetch;
@@ -336,10 +349,12 @@ test('mostra o bloqueio HTTP da Catho sem acionar GeckoAPI ou Browser Run', asyn
   }
 });
 
+// Este auxiliar produz o trecho de dados que a NTT DATA incorpora na página.
 function paginaNttData(total: number, vagas: Array<Record<string, unknown>>): string {
   return `<script>phApp.ddo = ${JSON.stringify({ eagerLoadRefineSearch: { totalHits: total, data: { jobs: vagas } } })};phApp.experimentData = {};</script>`;
 }
 
+// A vaga precisa apontar para a página oficial mesmo quando os dados vêm de um bloco interno.
 test('lê os dados públicos da NTT DATA e usa o link oficial da vaga', () => {
   const pagina = paginaNttData(1, [
     {
@@ -359,6 +374,7 @@ test('lê os dados públicos da NTT DATA e usa o link oficial da vaga', () => {
   assert.equal(resultado.vagas[0]?.publicadaEm, '2026-10-08T15:00:00.000Z');
 });
 
+// As respostas simuladas permitem contar os anúncios recebidos ao longo de várias páginas.
 test('consulta todas as páginas brasileiras da NTT DATA sem Browser Run', async () => {
   const enderecos: string[] = [];
   const fetchAnterior = globalThis.fetch;
@@ -392,6 +408,7 @@ test('consulta todas as páginas brasileiras da NTT DATA sem Browser Run', async
   }
 });
 
+// A confirmação do país é necessária para aceitar os resultados deste filtro.
 test('interrompe a coleta da NTT DATA se o filtro brasileiro não for respeitado', () => {
   const pagina = paginaNttData(1, [{ jobId: 'abc12345', title: 'Vaga', country: 'Germany' }]);
   assert.throws(() => extrairPaginaNttData(pagina, 'NTT DATA'), /fora do Brasil/);

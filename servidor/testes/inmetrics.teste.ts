@@ -1,3 +1,4 @@
+// Reproduzimos o formato da página da Inmetrics e conferimos o cadastro da fonte em banco temporário.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -7,6 +8,7 @@ import { coletarVagas } from '../coleta/fontes.ts';
 import { identificarOrigem } from '../coleta/origem.ts';
 import { extrairListagemInmetrics } from '../integracoes/inmetrics.ts';
 
+// Este auxiliar monta o HTML com os dados que o leitor espera encontrar na página.
 function pagina(dados: Record<string, unknown>, conteudo = ''): string {
   return `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
     props: {
@@ -15,6 +17,7 @@ function pagina(dados: Record<string, unknown>, conteudo = ''): string {
   })}</script>${conteudo}`;
 }
 
+// Os valores padrão permitem alterar apenas a condição em teste, como país ou modalidade.
 function anuncio(
   id: number,
   titulo = 'Desenvolvedor Pleno',
@@ -32,6 +35,7 @@ function anuncio(
   };
 }
 
+// A identificação deve aceitar a listagem da empresa sem confundi-la com outras páginas da Gupy.
 test('reconhece somente a listagem oficial da Inmetrics e preserva a busca geral da Gupy', () => {
   assert.deepEqual(identificarOrigem('https://inmetrics.gupy.io/?origem=carreiras#vagas'), {
     plataforma: 'gupy',
@@ -44,6 +48,7 @@ test('reconhece somente a listagem oficial da Inmetrics e preserva a busca geral
   assert.equal(identificarOrigem('https://portal.gupy.io/job-search/term=TI').identificador, null);
 });
 
+// A quantidade de cartões visíveis pode ser menor que o total de anúncios incorporados ao HTML.
 test('coleta a lista completa da Inmetrics além dos dez cartões visíveis na primeira página', async () => {
   const anterior = globalThis.fetch;
   const chamadas: string[] = [];
@@ -72,6 +77,7 @@ test('coleta a lista completa da Inmetrics além dos dez cartões visíveis na p
   }
 });
 
+// Comparamos os pedidos de detalhes com os títulos que passaram na seleção inicial.
 test('consulta detalhes dos títulos iniciais e mantém a classificação de remoto, híbrido e país desconhecido', async () => {
   const anterior = globalThis.fetch;
   const chamadas: string[] = [];
@@ -125,6 +131,7 @@ test('consulta detalhes dos títulos iniciais e mantém a classificação de rem
   }
 });
 
+// Uma falha de rede ou de leitura deve aparecer como erro no histórico.
 test('não trata bloqueio HTTP nem dados ausentes como uma busca sem vagas', async () => {
   const anterior = globalThis.fetch;
   try {
@@ -156,6 +163,7 @@ test('não trata bloqueio HTTP nem dados ausentes como uma busca sem vagas', asy
   }
 });
 
+// As combinações inválidas protegem contra resultados parciais ou atribuídos à empresa errada.
 test('recusa lista parcial, anúncios repetidos e dados de outra empresa', () => {
   assert.throws(
     () =>
@@ -180,6 +188,7 @@ test('recusa lista parcial, anúncios repetidos e dados de outra empresa', () =>
   );
 });
 
+// O anúncio pode ter mudado entre a leitura da lista e a abertura dos detalhes.
 test('recusa detalhes de anúncio encerrado ou de outra empresa', async () => {
   const anterior = globalThis.fetch;
   try {
@@ -204,6 +213,7 @@ test('recusa detalhes de anúncio encerrado ou de outra empresa', async () => {
   }
 });
 
+// Aplicamos o SQL em memória para observar o resultado sem tocar nos cadastros da pessoa.
 test('migração cadastra ou reativa Inmetrics sem duplicar nem alterar outras fontes', () => {
   const migracao = readFileSync(
     new URL('../../migracoes/0010_inmetrics.sql', import.meta.url),

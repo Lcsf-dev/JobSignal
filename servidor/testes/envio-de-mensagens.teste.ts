@@ -1,3 +1,4 @@
+// Verificamos o texto e a conversa com o servidor de e-mail sem enviar mensagens reais.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -7,6 +8,7 @@ import {
   montarMensagem,
 } from '../notificacoes/envio-de-mensagens.ts';
 
+// A mensagem precisa preservar tanto os caracteres acentuados quanto o destino original do anúncio.
 test('valida e-mail e monta aviso UTF-8 com link original da vaga', () => {
   assert.equal(emailValido('remetente@example.org'), true);
   assert.equal(emailValido('endereço inválido'), false);
@@ -31,8 +33,10 @@ test('valida e-mail e monta aviso UTF-8 com link original da vaga', () => {
   assert.match(mensagem, /From: remetente@example\.org/);
 });
 
+// Em vez de uma conexão externa, o teste fornece as respostas que o servidor SMTP enviaria.
 test('aceita senha de app e reúne todas as vagas em uma mensagem SMTP', async () => {
   assert.equal(gmailConfigurado({ GMAIL_APP_PASSWORD: 'senha-de-app' }), true);
+  // Registramos o que o cliente escreve para conferir a ordem dos comandos e o conteúdo.
   const comandos: string[] = [];
   const codificador = new TextEncoder();
   const respostas =
@@ -52,6 +56,7 @@ test('aceita senha de app e reúne todas as vagas em uma mensagem SMTP', async (
   const conexao = {
     opened: Promise.resolve({}),
     readable: new ReadableStream<Uint8Array>({
+      // O fluxo de leitura entrega os códigos de resposta simulados ao cliente.
       start(controlador) {
         controlador.enqueue(codificador.encode(respostas));
         controlador.close();
@@ -59,6 +64,7 @@ test('aceita senha de app e reúne todas as vagas em uma mensagem SMTP', async (
     }),
     writable: new WritableStream<Uint8Array>({
       write(parte) {
+        // O fluxo de escrita transforma os bytes de volta em texto para a verificação.
         comandos.push(new TextDecoder().decode(parte));
       },
     }),
@@ -72,6 +78,7 @@ test('aceita senha de app e reúne todas as vagas em uma mensagem SMTP', async (
     tipo: 'junior',
   }));
   let registroAntesDoEnvio = 0;
+  // A função usada em produção recebe a conexão simulada e as vagas de exemplo.
   await conduzirSessaoSmtp(
     conexao,
     preferencias,
@@ -86,6 +93,7 @@ test('aceita senha de app e reúne todas as vagas em uma mensagem SMTP', async (
   assert.equal(comandos.filter((comando) => comando === 'DATA\r\n').length, 1);
   assert.equal(comandos[0], 'EHLO jobsignal\r\n');
   assert.equal(comandos[3], `${btoa('senhadeapp')}\r\n`);
+  // Decodificamos o corpo para conferir se os anúncios chegaram juntos na mesma mensagem.
   const corpoCodificado = comandos.at(-2)?.split('\r\n\r\n')[1]?.split('\r\n.\r\n')[0] ?? '';
   const corpo = new TextDecoder().decode(
     Uint8Array.from(atob(corpoCodificado), (letra) => letra.charCodeAt(0)),
