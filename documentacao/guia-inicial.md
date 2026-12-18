@@ -47,6 +47,52 @@ O botão **Me candidatei** registra a sua ação. Faça a candidatura no portal 
 | [Alertas](../servidor/notificacoes/alertas.ts) | Reserva, envia e confirma cada resumo. |
 | [Testes](../servidor/testes/sistema.teste.ts) | Simula a API, as migrações e a fila com dados descartáveis. |
 
+## Como ler os comentários da interface
+
+Abra [o painel](../interface/aplicacao/paginas/painel.html) e procure o botão **Buscar agora**. Os parênteses em `(click)` indicam o evento que dispara uma ação. A função `buscar` vem da [sessão](../interface/aplicacao/servicos/sessao.ts). Ela usa a [comunicação](../interface/aplicacao/nucleo/comunicacao.ts) para enviar o pedido ao [servidor](../servidor/api/buscas.ts).
+
+| O que aparece no HTML | Como interpretar |
+| --- | --- |
+| `{{ ... }}` | O Angular calcula a expressão e mostra o resultado como texto. |
+| `[disabled]` | Se a expressão resultar em verdadeiro, o botão fica desativado. |
+| `[(ngModel)]` | O valor do campo e o dado do formulário se atualizam nos dois sentidos. |
+| `@if` e `@else` | A condição decide qual trecho aparece na tela. |
+| `@for` e `track` | O Angular repete um trecho por item e usa a chave para reconhecer o mesmo item nas próximas atualizações. |
+| `@let` | Dá um nome local ao resultado de uma expressão para reutilizá-lo no trecho atual. |
+
+Um **sinal** guarda um valor que pode mudar. Quando o HTML lê o sinal de andamento da busca, o Angular passa a acompanhar esse dado. Ao receber o novo resumo, a sessão atualiza o sinal e o painel troca o texto do botão. O CSS define como o botão aparece em cada tamanho de tela.
+
+## Configurações que precisam continuar legíveis pelas ferramentas
+
+O JSON estrito não aceita comentários. As configurações do Angular, do TypeScript e do VS Code usam leitores que aceitam comentários, mesmo em arquivos com extensão `.json`. Para os demais arquivos, use as explicações abaixo.
+
+| Arquivo | O que procurar | Como se conecta ao projeto |
+| --- | --- | --- |
+| [package.json](../package.json) | `scripts` | `start` inicia a interface local. `build` gera os arquivos do navegador. `dev:worker` atende a interface compilada e a API. `test` executa os testes do servidor. |
+| [package.json](../package.json) | `dependencies` e `devDependencies` | O primeiro grupo inclui o Angular usado pela interface. O segundo inclui ferramentas como TypeScript e Wrangler. |
+| [package-lock.json](../package-lock.json) | `packages` | O npm registra as versões resolvidas e as dependências de cada pacote. A instalação com `npm ci` usa esse registro para reproduzir o ambiente. |
+| [.prettierrc](../.prettierrc) | `printWidth`, `singleQuote` e `overrides` | O formatador procura quebrar linhas perto de 100 caracteres, prefere aspas simples e usa o leitor do Angular para arquivos HTML. |
+| [.gitignore](../.gitignore) | Regras de arquivos locais | Uma barra inicial indica a raiz do projeto. Uma regra com `!` volta a incluir uma exceção, como as preferências compartilhadas do editor. |
+
+## Como o banco mudou em cada migração
+
+Uma migração é um conjunto de instruções SQL que muda a estrutura ou os registros do banco. O D1 guarda o histórico do que já foi aplicado. Para entender uma coluna, localize a migração que a criou e siga o link da última coluna. Para evoluir o banco, acrescente uma nova migração.
+
+| Migração | O que mudou | Onde isso aparece |
+| --- | --- | --- |
+| [0001](../migracoes/0001_inicial.sql) | Cria as tabelas de configuração, fontes, execuções, tarefas e vagas. Uma execução pode conter várias tarefas. | [Criação das buscas](../servidor/filas/execucoes.ts) |
+| [0002](../migracoes/0002_buscas_email.sql) | Guarda as preferências de e-mail e registra as tentativas de entrega por execução. Antes de reutilizar o banco em outra instalação, confira os destinatários iniciais. | [Alertas](../servidor/notificacoes/alertas.ts) |
+| [0003](../migracoes/0003_data_publicacao.sql) | Guarda a data de publicação informada pelo site, que pode ser anterior à primeira coleta. | [Cartão da vaga](../interface/aplicacao/componentes/cartao-vaga.html) |
+| [0004](../migracoes/0004_vagas_afirmativas.sql) | Registra os marcadores do anúncio e as preferências de inclusão de vagas afirmativas. | [Classificação](../servidor/classificacao/classificador.ts) |
+| [0005](../migracoes/0005_browser_run_rate_limit.sql) | Guarda quando a próxima tarefa pode usar o navegador remoto. | [Reserva do navegador](../servidor/filas/limite-navegador.ts) |
+| [0006](../migracoes/0006_historico_vagas.sql) | A data de arquivamento separa os anúncios do histórico dos que continuam na lista ativa. | [Ações sobre vagas](../servidor/api/vagas.ts) |
+| [0007](../migracoes/0007_nttdata_portal_atual.sql) | Atualiza o cadastro da NTT DATA para o endereço do portal de vagas. | [Leitura da NTT DATA](../servidor/integracoes/nttdata.ts) |
+| [0008](../migracoes/0008_reserva_envio_email.sql) | Associa uma vaga à execução que reservou seu envio para reduzir duplicações. | [Reserva das notificações](../servidor/notificacoes/alertas.ts) |
+| [0009](../migracoes/0009_credencial_email.sql) | Guarda a senha cifrada e o vetor de inicialização. A chave para decifrá-la fica no Worker. | [Credenciais](../servidor/seguranca/credenciais-de-envio.ts) |
+| [0010](../migracoes/0010_inmetrics.sql) | Cadastra ou reativa a fonte da Inmetrics. | [Leitura da Inmetrics](../servidor/integracoes/inmetrics.ts) |
+| [0011](../migracoes/0011_monitoramento.sql) | Registra visualização, ausências e encerramento de anúncios. Também ajuda a recuperar tarefas interrompidas. | [Gravação das vagas](../servidor/banco-de-dados/vagas.ts) |
+| [0012](../migracoes/0012_perfil.sql) | Guarda o perfil escolhido e as informações de modalidade, turno e estados de cada vaga. | [Leitura do perfil](../servidor/classificacao/perfil.ts) |
+
 ## Como investigar uma falha
 
 Comece em **Histórico de buscas** e leia o detalhe da fonte. Uma falha de conexão é diferente de uma listagem vazia. Em **Sites**, filtre por **Com falha** para revisar a URL. Algumas fontes podem bloquear a automação mesmo com o endereço correto.
