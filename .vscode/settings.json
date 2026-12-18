@@ -1,0 +1,15 @@
+{
+  // Oculta estes itens no Explorador deste projeto. Os arquivos continuam disponíveis no disco.
+  "files.exclude": {
+    // Saídas geradas e dependências instaladas.
+    ".angular": true,
+    "compilado": true,
+    "node_modules": true,
+    // Configurações locais e dados do ambiente de desenvolvimento.
+    ".dev.vars": true,
+    ".vscode": true,
+    ".wrangler": true,
+    // Hoje esta pasta contém apenas arquivos locais da extensão Modernize.
+    ".github": true
+  }
+}
