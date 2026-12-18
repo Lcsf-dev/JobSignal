@@ -5,7 +5,7 @@
   <!-- Sem uma sessão válida, o visitante vê apenas o formulário de acesso. -->
   <main class="acesso">
     <section>
-      <img src="/logotipo.webp" alt="JobSignal" width="218" />
+      <img src="/imagens/identidade-visual/logotipo.webp" alt="JobSignal" width="218" />
       <div class="legenda">Seu radar de oportunidades</div>
       <h1>Encontre sua próxima oportunidade<span>.</span></h1>
       <p>Reúna vagas de tecnologia, acompanhe candidaturas e receba avisos com o seu perfil.</p>
@@ -37,7 +37,7 @@
 } @else {
   <!-- Em telas pequenas, o sinal mais() controla a abertura do menu lateral. Esc fecha o menu. -->
   <aside [class.aberta]="mais()" (keydown.escape)="mais.set(false)">
-    <img src="/logotipo.webp" alt="JobSignal" width="168" />
+    <img src="/imagens/identidade-visual/logotipo.webp" alt="JobSignal" width="168" />
     <button class="movel fechar" aria-label="Fechar menu" (click)="mais.set(false)">
       <js-icone nome="fechar" />
     </button>
@@ -61,7 +61,12 @@
   <div class="corpo">
     <!-- O cabeçalho permanece visível ao trocar de página e acompanha o estado da busca. -->
     <header>
-      <img class="movel" src="/logotipo.webp" alt="JobSignal" width="137" /><span class="caminho"
+      <img
+        class="movel"
+        src="/imagens/identidade-visual/logotipo.webp"
+        alt="JobSignal"
+        width="137"
+      /><span class="caminho"
         >JobSignal　/　<strong>{{ sessao.abas[sessao.aba()] }}</strong></span
       >
       @if (sessao.estado()?.execucaoAtiva) {

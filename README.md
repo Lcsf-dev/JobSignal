@@ -6,7 +6,7 @@ Aplicação pessoal para acompanhar vagas de tecnologia em estágio, trainee, j�
 
 ## 🖥️ Prévia da interface
 
-![Painel inicial do JobSignal](documentacao/imagens/painel-atual.png)
+![Painel inicial do JobSignal](publico/imagens/documentacao/painel-atual.png)
 
 *Painel com dados fictícios para demonstração.*
 
@@ -58,6 +58,8 @@ O [teste do sistema](servidor/testes/sistema.teste.ts) permite acompanhar esse f
 ### Arquivos de trabalho e arquivos gerados
 
 Edite as telas em [interface](interface/), os recursos estáticos em [publico](publico/) e as configurações de compilação em [configuracoes](configuracoes/). A compilação recria `compilado/`. O npm gerencia `node_modules/`. O Wrangler guarda o banco local em `.wrangler/state/`, e a chave de desenvolvimento fica em `.dev.vars`. Preserve esses dados locais durante a limpeza.
+
+As imagens ficam em [publico/imagens](publico/imagens/). A pasta [identidade-visual](publico/imagens/identidade-visual/) reúne o original, o logotipo otimizado e o ícone. A pasta [documentacao](publico/imagens/documentacao/) guarda as capturas do README. O Angular copia apenas os caminhos listados em `assets` no [angular.json](angular.json). Ao incluir uma imagem para as telas, acrescente o caminho nessa lista e use a URL sem o prefixo `publico/`.
 
 ## 🛠️ Desenvolvimento local
 

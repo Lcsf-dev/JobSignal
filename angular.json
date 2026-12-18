@@ -53,12 +53,11 @@
             "index": { "input": "interface/inicio.html", "output": "index.html" },
             "browser": "interface/principal.ts",
             "tsConfig": "configuracoes/interface.json",
-            // O conteúdo de publico é copiado para a saída, incluindo o ícone e as regras de cabeçalho.
+            // Só copiamos os recursos usados no site. O original e as capturas ficam no repositório.
             "assets": [
-              {
-                "glob": "**/*",
-                "input": "publico"
-              }
+              { "glob": "_headers", "input": "publico" },
+              { "glob": "imagens/identidade-visual/icone.svg", "input": "publico" },
+              { "glob": "imagens/identidade-visual/logotipo.webp", "input": "publico" }
             ],
             // Este arquivo reúne as folhas de estilo globais na ordem em que devem ser aplicadas.
             "styles": ["interface/estilos.css"]
