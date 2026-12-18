@@ -1,16 +1,22 @@
 # JobSignal
 
-Aplicação pessoal para acompanhar vagas de tecnologia em estágio, trainee, júnior e analista júnior. O JobSignal consulta fontes de emprego cadastradas, classifica anúncios com critérios conservadores e reúne os resultados em um painel. A candidatura é feita no anúncio original.
+Aplicação pessoal para acompanhar vagas de tecnologia em estágio, trainee, júnior, analista júnior, pleno, sênior e liderança técnica. O JobSignal consulta fontes de emprego cadastradas, classifica anúncios com critérios conservadores e reúne os resultados em um painel. A candidatura é feita no anúncio original.
+
+[Mapa do código](#mapa-do-código) · [Guia para iniciantes](documentacao/guia-inicial.md) · [Desenvolvimento local](#-desenvolvimento-local)
 
 ## 🖥️ Prévia da interface
 
-![Painel inicial do JobSignal](docs/screenshots/painel-jobsignal.png)
+![Painel inicial do JobSignal](documentacao/imagens/painel-atual.png)
+
+*Painel com dados fictícios para demonstração.*
+
+[Perfis e privacidade](documentacao/acesso-individual.md) · [Inmetrics](documentacao/inmetrics.md)
 
 ## ✨ Funcionalidades
 
 - 🔎 **Coleta:** buscas manuais e automáticas em fontes compatíveis, com histórico de execução e falhas por fonte.
-- 🎯 **Classificação:** uma vaga só é elegível quando o anúncio traz evidências de atuação em TI, modalidade remota e disponibilidade para residentes no Brasil. Casos sem confirmação ficam pendentes de verificação.
-- 🗂️ **Acompanhamento:** em vagas elegíveis, selecione um estado e confirme em **OK**. **Nova** e **Tenho interesse** continuam no painel. **Me candidatei** e **Descartada por mim** vão para o **Histórico de vagas**, com opção de restauração.
+- 🎯 **Classificação:** uma vaga só é elegível quando o anúncio traz evidências de atuação em TI, nível e modalidade selecionados e disponibilidade para residentes no Brasil. Casos sem confirmação ficam pendentes de verificação.
+- 🗂️ **Acompanhamento:** em vagas elegíveis, use os botões do cartão. **Tenho interesse** mantém o anúncio no painel. **Me candidatei** e **Descartar** vão para o **Histórico de vagas**, com opção de restauração.
 - ✉️ **Notificações:** ao concluir uma busca, o sistema pode enviar um único resumo com os links de todas as vagas elegíveis ainda não notificadas. Vagas já enviadas não entram novamente no resumo.
 - 🔐 **Acesso:** API protegida por chave pessoal, sem cadastro público de usuários.
 
@@ -24,7 +30,34 @@ Aplicação pessoal para acompanhar vagas de tecnologia em estágio, trainee, j�
 | Processamento | Cloudflare Queues e Cron Triggers | Buscas em segundo plano e agendamento |
 | Arquivos estáticos | Cloudflare Workers Assets | Interface compilada |
 
-`src/` contém a interface; `worker/` contém a API e os adaptadores de coleta; `migrations/` guarda a evolução versionada do D1; `public/` contém os arquivos estáticos. As regras e limitações das integrações estão em [Fontes e classificação](docs/fontes-e-classificacao.md).
+## Mapa do código
+
+Comece pela [entrada do Angular](interface/principal.ts) e pela [estrutura das telas](interface/aplicacao/aplicacao.html). Em [páginas](interface/aplicacao/paginas/), cada par de arquivos tem o mesmo nome. O HTML mostra os dados e os botões. O TypeScript define o que acontece quando você interage com eles.
+
+A [sessão](interface/aplicacao/servicos/sessao.ts) guarda o estado compartilhado. A [listagem](interface/aplicacao/servicos/listagem.ts) cuida dos filtros e da paginação. Ambas usam a [comunicação com a API](interface/aplicacao/nucleo/comunicacao.ts). No servidor, a [entrada](servidor/entrada.ts) encaminha os pedidos para as [rotas](servidor/api/rotas.ts), que verificam o acesso antes de escolher a função responsável.
+
+| Quero entender como o sistema… | Começo na interface | Pedido à API | Sigo no servidor |
+| --- | --- | --- | --- |
+| Atualiza os indicadores | [Painel](interface/aplicacao/paginas/painel.ts) | `GET /api/estado` | [Painel](servidor/api/painel.ts) |
+| Filtra os anúncios já coletados | [Vagas](interface/aplicacao/paginas/vagas.ts) | `GET /api/vagas` | [Listas](servidor/api/listas.ts) |
+| Registra interesse ou candidatura | [Cartão da vaga](interface/aplicacao/componentes/cartao-vaga.ts) | `PATCH /api/vagas/:id` | [Vagas](servidor/api/vagas.ts) |
+| Reconhece e cadastra um site | [Sites](interface/aplicacao/paginas/fontes.ts) | `POST /api/identificar` e `POST /api/fontes` | [Fontes](servidor/api/fontes.ts) |
+| Salva o perfil das próximas buscas | [Configurações](interface/aplicacao/paginas/preferencias.ts) | `PUT /api/configuracao` | [Preferências](servidor/api/preferencias.ts) |
+| Mostra o resultado de cada site | [Histórico de buscas](interface/aplicacao/paginas/historico.ts) | `GET /api/execucoes/:id/tarefas` | [Buscas](servidor/api/buscas.ts) |
+
+### O que acontece ao clicar em Buscar agora
+
+1. O [botão do painel](interface/aplicacao/paginas/painel.html) chama a sessão, que envia `POST /api/executar`. O [servidor](servidor/api/buscas.ts) verifica se já há uma busca em andamento.
+2. Uma [execução](servidor/filas/execucoes.ts) representa a busca inteira. Cada site selecionado recebe uma tarefa na fila. Por isso, a busca continua mesmo se você fechar o painel.
+3. O [processamento da tarefa](servidor/filas/processamento.ts) chama a [coleta](servidor/coleta/fontes.ts). Cada [integração](servidor/integracoes/) converte o formato do site em um formato comum de vaga.
+4. Antes de salvar cada anúncio, a [rotina de gravação](servidor/banco-de-dados/vagas.ts) consulta o [classificador](servidor/classificacao/classificador.ts). Para entender por que uma vaga foi aceita ou descartada, consulte [Fontes e classificação](documentacao/fontes-e-classificacao.md).
+5. Ao concluir a execução, o servidor verifica se deve [enviar um resumo](servidor/notificacoes/alertas.ts). A sessão consulta o estado da busca e atualiza a tela.
+
+O [teste do sistema](servidor/testes/sistema.teste.ts) permite acompanhar esse fluxo com dados de teste. A estrutura do banco evolui por meio das [migrações](migracoes/). Preserve os nomes das migrações aplicadas para manter o histórico do banco.
+
+### Arquivos de trabalho e arquivos gerados
+
+Edite as telas em [interface](interface/), os recursos estáticos em [publico](publico/) e as configurações de compilação em [configuracoes](configuracoes/). A compilação recria `compilado/`. O npm gerencia `node_modules/`. O Wrangler guarda o banco local em `.wrangler/state/`, e a chave de desenvolvimento fica em `.dev.vars`. Preserve esses dados locais durante a limpeza.
 
 ## 🛠️ Desenvolvimento local
 
@@ -36,7 +69,7 @@ Aplicação pessoal para acompanhar vagas de tecnologia em estágio, trainee, j�
    npm ci
    ```
 
-2. Copie `.dev.vars.example` para `.dev.vars` e configure `ACESSO_TOKEN` com uma chave aleatória de pelo menos 24 caracteres. `.dev.vars` é local e não deve ser versionado.
+2. Copie `configuracoes/exemplo-de-ambiente.txt` para `.dev.vars` e configure `ACESSO_TOKEN` com uma chave aleatória de pelo menos 24 caracteres. `.dev.vars` é local e não deve ser versionado.
 
 3. Aplique as migrações locais, compile a interface e inicie o Worker:
 
@@ -46,27 +79,37 @@ Aplicação pessoal para acompanhar vagas de tecnologia em estágio, trainee, j�
    npm run dev:worker
    ```
 
-Abra o endereço informado pelo Wrangler e insira a chave configurada. O Worker local serve a interface compilada e a API na mesma origem. Depois de alterar a interface, execute `npm run build` novamente; `npm run start` inicia apenas o servidor de desenvolvimento do Angular.
+Abra o endereço informado pelo Wrangler e insira a chave configurada. O Worker local serve a interface compilada em `compilado/navegador/` e a API na mesma origem. Depois de alterar a interface, execute `npm run build` novamente; `npm run start` inicia apenas o servidor de desenvolvimento do Angular.
+
+## Perfil e pesquisa
+
+Em **Configurações**, marque os níveis e as modalidades desejadas. A seleção original continua valendo até a primeira alteração. Vagas remotas abrangem todo o Brasil. Híbridas e presenciais respeitam os estados marcados. A lista vazia de UFs aceita todos os estados. Com **Somente vagas noturnas**, um turno sem confirmação gera pendência quando os demais critérios são atendidos.
+
+A pesquisa em **Vagas** refina os resultados disponíveis. Ela não muda os avisos. As regras salvas são aplicadas quando o anúncio volta a ser consultado.
 
 ## 🔗 Fontes e critérios
 
-Cadastre a página de listagem de vagas de uma fonte compatível. O projeto possui adaptadores para Greenhouse, Lever, Recrut.ai, CI&T, CWI, Remotar, Gupy, InfoJobs, Catho, APInfo, Nerdin, GeekHunter, Vagas.com, NTT DATA, MJV (InHire), EBIX (Compleo), Capgemini, IBM e Foursys.
+Cadastre a página de listagem de vagas de uma fonte compatível. O projeto possui adaptadores para Greenhouse, Lever, Recrut.ai, CI&T, CWI, Remotar, Gupy, InfoJobs, Catho, APInfo, Nerdin, GeekHunter, Vagas.com, NTT DATA, MJV e Dataside (InHire), EBIX (Compleo), Capgemini, IBM e Foursys.
 
 Os adaptadores dependem dos formatos públicos disponibilizados por cada site. Mudanças nesses formatos ou bloqueios de acesso podem interromper a coleta; as falhas aparecem no histórico de buscas. Links sem integração reconhecida não são consultados automaticamente.
 
 A Catho usa somente a consulta direta à listagem pública, sem GeckoAPI ou Browser Run. Se o site bloquear o acesso automatizado, a fonte registra o erro HTTP e não aciona serviços pagos. A consulta gratuita permanece sujeita a esse bloqueio; não há garantia de coleta automática da Catho. Os identificadores originais das vagas são mantidos para respeitar o histórico de acompanhamento.
 
-As cinco novas integrações usam consultas públicas sem chave ou assinatura de provedor de coleta. Capgemini e IBM têm paginação e filtro para Brasil; a Foursys coleta somente os cartões publicados em sua própria página, mantendo os links do LinkedIn. Na EBIX, uma listagem vazia confirmada pelo portal é um resultado válido. A Recrut.ai consulta os detalhes apenas dos títulos de início de carreira, portanto DATUM e INSI podem registrar zero mesmo quando há anúncios de outros níveis.
+As cinco novas integrações usam consultas públicas sem chave ou assinatura de provedor de coleta. Capgemini e IBM têm paginação e filtro para Brasil; a Foursys coleta somente os cartões publicados em sua própria página, mantendo os links do LinkedIn. Na EBIX, uma listagem vazia confirmada pelo portal é um resultado válido. A Recrut.ai consulta os detalhes apenas dos títulos de níveis selecionados, portanto DATUM e INSI podem registrar zero mesmo quando há anúncios de outros níveis.
 
 ## ✉️ Notificações por e-mail
 
-Em **Ajustes**, configure remetente, destinatário e a opção de receber notificações. Para envio pelo Gmail, a conta remetente precisa ter verificação em duas etapas e uma senha de app. Salve essa senha no campo próprio da interface; não use a senha normal da conta. A senha de app é criptografada no D1 com uma chave mantida como segredo do Worker.
+Em **Configurações**, configure remetente, destinatário e a opção de receber notificações. Para envio pelo Gmail, a conta remetente precisa ter verificação em duas etapas e uma senha de app. Salve essa senha no campo próprio da interface; não use a senha normal da conta. A senha de app é criptografada no D1 com uma chave mantida como segredo do Worker.
 
 O segredo `EMAIL_ENCRYPTION_KEY` deve conter **32 bytes codificados em Base64**. Em uma instalação nova, configure esse segredo antes de salvar a senha de app. Não altere uma chave já usada sem migrar a credencial criptografada.
 
 Ao término de cada busca, o JobSignal reúne as vagas elegíveis que ainda não foram notificadas em **uma mensagem com seus links**. Buscas manuais seguem a mesma regra. Vagas arquivadas ou já enviadas ficam fora do próximo resumo. Se a confirmação de entrega for incerta, a tentativa fica registrada para conferência antes de qualquer reenvio.
 
-O envio por OAuth 2.0 também é suportado quando os segredos `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` e `GMAIL_REFRESH_TOKEN` estão configurados. O botão **Enviar e-mail de teste** em Ajustes serve para verificar as credenciais e a entrega.
+O envio por OAuth 2.0 também é suportado quando os segredos `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` e `GMAIL_REFRESH_TOKEN` estão configurados. O botão **Enviar e-mail de teste** em Configurações serve para verificar as credenciais e a entrega.
+
+## Atualização de instalações existentes
+
+O Wrangler lê `migracoes/`. Os nomes de 0001 a 0010 foram preservados para manter o histórico do D1. Confira se as pendências correspondem à instalação. A migração 0011 acrescenta leitura, ausência de vagas e recuperação da fila. A 0012 salva o perfil de trabalho e as características das vagas. Aplique as migrações antes de iniciar a nova versão. As colunas dos anúncios existentes são preenchidas nas próximas coletas.
 
 ## ☁️ Publicação
 
