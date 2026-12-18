@@ -1,0 +1,160 @@
+// O cadastro pode ficar pendente. Somente origens reconhecidas entram na fila.
+export interface OrigemIdentificada {
+  plataforma:
+    | 'inhire'
+    | 'compleo'
+    | 'capgemini'
+    | 'ibm'
+    | 'foursys'
+    | 'greenhouse'
+    | 'lever'
+    | 'recrutai'
+    | 'ciandt'
+    | 'cwi'
+    | 'remotar'
+    | 'gupy'
+    | 'infojobs'
+    | 'catho'
+    | 'apinfo'
+    | 'nerdin'
+    | 'geekhunter'
+    | 'vagas'
+    | 'nttdata'
+    | 'pendente';
+  identificador: string | null;
+  url: string;
+}
+
+export function identificarOrigem(entrada: string): OrigemIdentificada {
+  const url = new URL(entrada);
+  if (url.protocol !== 'https:' || url.username || url.password || url.port)
+    throw new Error('Use uma URL HTTPS pública, sem credenciais ou porta.');
+  const dominio = url.hostname.toLowerCase();
+  const partes = url.pathname.split('/').filter(Boolean);
+  if (
+    ['boards.greenhouse.io', 'job-boards.greenhouse.io', 'boards-api.greenhouse.io'].includes(
+      dominio,
+    )
+  ) {
+    const identificador = dominio === 'boards-api.greenhouse.io' ? partes[2] : partes[0];
+    if (identificador && /^[a-z0-9_-]{2,80}$/i.test(identificador))
+      return { plataforma: 'greenhouse', identificador, url: url.toString() };
+  }
+  if (['jobs.lever.co', 'api.lever.co', 'jobs.eu.lever.co', 'api.eu.lever.co'].includes(dominio)) {
+    const identificador = dominio.startsWith('api.') ? partes[2] : partes[0];
+    if (identificador && /^[a-z0-9_-]{2,80}$/i.test(identificador))
+      return {
+        plataforma: 'lever',
+        identificador: `${dominio.endsWith('eu.lever.co') ? 'eu:' : ''}${identificador}`,
+        url: url.toString(),
+      };
+  }
+  if (
+    /^[a-z0-9-]+\.jobs\.recrut\.ai$/.test(dominio) &&
+    partes.length <= 1 &&
+    (!partes[0] || /^[a-z0-9_-]{1,80}$/i.test(partes[0]))
+  ) {
+    return { plataforma: 'recrutai', identificador: partes[0] ?? '*', url: url.toString() };
+  }
+  if (
+    ['ciandt.com', 'www.ciandt.com'].includes(dominio) &&
+    url.pathname.replace(/\/$/, '') === '/br/pt-br/carreiras/oportunidades'
+  ) {
+    return { plataforma: 'ciandt', identificador: 'oportunidades', url: url.toString() };
+  }
+  if (
+    ['cwi.com.br', 'www.cwi.com.br'].includes(dominio) &&
+    url.pathname.replace(/\/$/, '') === '/talentos/oportunidades'
+  ) {
+    return { plataforma: 'cwi', identificador: 'oportunidades', url: url.toString() };
+  }
+  if (
+    ['remotar.com.br', 'www.remotar.com.br'].includes(dominio) &&
+    partes[0] === 'company' &&
+    /^\d+$/.test(partes[1] ?? '')
+  ) {
+    return { plataforma: 'remotar', identificador: partes[1], url: url.toString() };
+  }
+  if (dominio === 'inmetrics.gupy.io' && url.pathname === '/') {
+    return { plataforma: 'gupy', identificador: 'inmetrics', url: 'https://inmetrics.gupy.io/' };
+  }
+  if (dominio === 'portal.gupy.io' && url.pathname.startsWith('/job-search/'))
+    return { plataforma: 'gupy', identificador: null, url: url.toString() };
+  if (
+    ['www.infojobs.com.br', 'infojobs.com.br'].includes(dominio) &&
+    /^\/vagas-/i.test(url.pathname)
+  )
+    return { plataforma: 'infojobs', identificador: null, url: url.toString() };
+  if (['www.catho.com.br', 'catho.com.br'].includes(dominio) && /^\/vagas\//i.test(url.pathname))
+    return { plataforma: 'catho', identificador: null, url: url.toString() };
+  if (
+    ['www.apinfo.com', 'apinfo.com'].includes(dominio) &&
+    /^\/apinfo\/inc\/list\d*\.cfm$/i.test(url.pathname)
+  )
+    return { plataforma: 'apinfo', identificador: null, url: url.toString() };
+  if (
+    ['www.nerdin.com.br', 'nerdin.com.br'].includes(dominio) &&
+    /^\/vagas\.php$/i.test(url.pathname)
+  )
+    return { plataforma: 'nerdin', identificador: null, url: url.toString() };
+  if (
+    ['www.geekhunter.com', 'geekhunter.com'].includes(dominio) &&
+    /^\/pt\/vagas\/?$/i.test(url.pathname)
+  )
+    return { plataforma: 'geekhunter', identificador: null, url: url.toString() };
+  if (
+    ['www.vagas.com.br', 'vagas.com.br'].includes(dominio) &&
+    /^\/vagas(?:-|\/)/i.test(url.pathname)
+  )
+    return { plataforma: 'vagas', identificador: null, url: url.toString() };
+  if (
+    (dominio === 'careers.emeal.nttdata.com' && /^\/s\/jobs\/?$/i.test(url.pathname)) ||
+    (dominio === 'careers.nttdata.com' && /^\/br\/pt\/search-results\/?$/i.test(url.pathname))
+  ) {
+    return {
+      plataforma: 'nttdata',
+      identificador: 'phenom',
+      url: 'https://careers.nttdata.com/br/pt/search-results?qcountry=Brazil',
+    };
+  }
+  if (
+    ['mjv.inhire.app', 'dataside.inhire.app'].includes(dominio) &&
+    /^\/vagas\/?$/i.test(url.pathname)
+  ) {
+    return {
+      plataforma: 'inhire',
+      identificador: dominio.split('.')[0],
+      url: `https://${dominio}/vagas`,
+    };
+  }
+  if (dominio === 'ebix.compleo.com.br' && url.pathname === '/') {
+    return { plataforma: 'compleo', identificador: 'ebix', url: 'https://ebix.compleo.com.br/' };
+  }
+  if (
+    ['capgemini.com', 'www.capgemini.com'].includes(dominio) &&
+    /^\/br-pt\/carreira\/busca-de-vagas\/?$/i.test(url.pathname)
+  ) {
+    return {
+      plataforma: 'capgemini',
+      identificador: null,
+      url: 'https://www.capgemini.com/br-pt/carreira/busca-de-vagas/',
+    };
+  }
+  if (
+    ['ibm.com', 'www.ibm.com'].includes(dominio) &&
+    /^\/br-pt\/careers\/search\/?$/i.test(url.pathname)
+  ) {
+    return {
+      plataforma: 'ibm',
+      identificador: null,
+      url: 'https://www.ibm.com/br-pt/careers/search',
+    };
+  }
+  if (
+    ['foursys.com.br', 'www.foursys.com.br'].includes(dominio) &&
+    /^\/carreiras\/?$/i.test(url.pathname)
+  ) {
+    return { plataforma: 'foursys', identificador: null, url: 'https://foursys.com.br/carreiras' };
+  }
+  return { plataforma: 'pendente', identificador: null, url: url.toString() };
+}
