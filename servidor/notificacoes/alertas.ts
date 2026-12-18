@@ -4,8 +4,10 @@ import { credenciaisGmail } from '../seguranca/credenciais-de-envio.ts';
 import { enviarPeloGmail, gmailConfigurado, type VagaParaEmail } from './envio-de-mensagens.ts';
 // Primeiro reservamos as vagas. Após o início da entrega, uma falha ambígua
 // exige conferência manual para que o destinatário não receba o mesmo aviso duas vezes.
+// A execução é a unidade de envio. Várias vagas podem entrar em uma única mensagem.
 export async function notificarExecucao(ambiente: Ambiente, execucaoId: number): Promise<void> {
   const configuracao = await configuracaoAtual(ambiente.DB);
+  // Registramos o motivo da ausência de envio para que ele apareça no histórico.
   if (!configuracao.email_ativo) {
     await ambiente.DB.prepare(
       "UPDATE execucoes SET email_estado = 'desativado' WHERE id = ? AND email_estado NOT IN ('enviado','envio_incerto')",
@@ -14,6 +16,7 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
       .run();
     return;
   }
+  // Verificamos as credenciais antes de reservar os anúncios para o resumo.
   const segredos = await credenciaisGmail(ambiente);
   if (!gmailConfigurado(segredos)) {
     await ambiente.DB.prepare(
@@ -23,6 +26,7 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
       .run();
     return;
   }
+  // A atualização condicional deixa apenas um processo assumir o envio desta execução.
   const reserva = await ambiente.DB.prepare(
     `UPDATE execucoes SET email_estado = 'enviando', email_tentativas = email_tentativas + 1,
     email_tentado_em = CURRENT_TIMESTAMP, email_erro = NULL WHERE id = ? AND estado = 'concluida' AND
@@ -34,6 +38,7 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
     .run();
   if (!reserva.meta.changes) return;
   try {
+    // Associamos os anúncios disponíveis à execução para evitar que outra busca os envie ao mesmo tempo.
     await ambiente.DB.prepare(
       `UPDATE vagas SET email_execucao_id = ?
       WHERE classificacao = 'elegivel' AND encerrada_em IS NULL AND arquivada_em IS NULL AND notificada_em IS NULL AND email_execucao_id IS NULL
@@ -43,6 +48,7 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
     )
       .bind(execucaoId)
       .run();
+    // A leitura usa a reserva feita acima para montar a lista de links do e-mail.
     const vagas = await ambiente.DB.prepare(
       `SELECT id, titulo, empresa, url, tipo FROM vagas
       WHERE classificacao = 'elegivel' AND encerrada_em IS NULL AND arquivada_em IS NULL AND notificada_em IS NULL AND email_execucao_id = ?
@@ -50,6 +56,7 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
     )
       .bind(execucaoId)
       .all<VagaParaEmail>();
+    // Uma lista vazia encerra a etapa sem disparar uma mensagem sem vagas.
     if (!vagas.results.length) {
       await ambiente.DB.prepare(
         'UPDATE vagas SET email_execucao_id = NULL WHERE email_execucao_id = ? AND notificada_em IS NULL',
@@ -63,12 +70,14 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
         .run();
       return;
     }
+    // O envio recebe uma função que registra o momento em que a entrega pode começar.
     await enviarPeloGmail(
       segredos,
       { remetente: configuracao.email_remetente, destinatario: configuracao.email_destinatario },
       vagas.results,
       false,
       async () => {
+        // Se a conexão cair depois deste registro, não podemos presumir que o destinatário ficou sem o e-mail.
         const registro = await ambiente.DB.prepare(
           "UPDATE execucoes SET email_estado = 'envio_incerto' WHERE id = ? AND email_estado = 'enviando'",
         )
@@ -82,6 +91,7 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
     );
 
     // O D1 permite até 100 parâmetros por comando. Só confirmamos os IDs enviados.
+    // Dividimos os identificadores em lotes para confirmar os anúncios sem exceder o limite de parâmetros.
     const lotes = [];
     for (let inicio = 0; inicio < vagas.results.length; inicio += 90) {
       const ids = vagas.results.slice(inicio, inicio + 90).map((vaga) => vaga.id);
@@ -96,10 +106,12 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
       (total, item) => total + item.meta.changes,
       0,
     );
+    // A quantidade confirmada deve corresponder ao número de vagas enviadas.
     if (confirmadas !== vagas.results.length)
       throw new Error(
         'O Gmail aceitou a mensagem, mas o registro das vagas precisa ser conferido.',
       );
+    // Só depois dessa conferência registramos a conclusão do envio.
     await ambiente.DB.prepare(
       "UPDATE execucoes SET email_estado = 'enviado', email_enviado_em = CURRENT_TIMESTAMP, email_total_vagas = ? WHERE id = ?",
     )
@@ -108,6 +120,7 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
   } catch (erro) {
     const mensagem =
       erro instanceof Error ? erro.message.slice(0, 250) : 'Falha desconhecida no envio.';
+    // Em caso de erro, a limpeza da reserva considera o estado atingido pelo envio.
     await ambiente.DB.prepare(
       `UPDATE vagas SET email_execucao_id = NULL WHERE email_execucao_id = ? AND notificada_em IS NULL
       AND EXISTS (SELECT 1 FROM execucoes WHERE id = ? AND email_estado != 'envio_incerto')`,
@@ -123,6 +136,7 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
   }
 }
 
+// A agenda volta a verificar execuções concluídas que ainda precisam de tratamento.
 export async function notificarPendentes(ambiente: Ambiente): Promise<void> {
   if (!(await configuracaoAtual(ambiente.DB)).email_ativo) return;
   const execucoes = await ambiente.DB.prepare(

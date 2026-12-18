@@ -1,15 +1,18 @@
 // Cada senha usa um vetor aleatório novo. A chave fica no servidor e o banco recebe apenas o conteúdo cifrado e o vetor.
 import { gmailConfigurado, type SegredosGmail } from '../notificacoes/envio-de-mensagens.ts';
 
+// O ambiente fornece os recursos usados para proteger e recuperar a senha de aplicativo.
 interface AmbienteCredenciais extends SegredosGmail {
   DB: D1Database;
   EMAIL_ENCRYPTION_KEY?: string;
 }
 
+// Base64 permite guardar bytes em uma coluna de texto. A proteção da senha acontece na criptografia.
 function bytesEmBase64(bytes: Uint8Array): string {
   return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
 }
 
+// Para decifrar a senha, convertemos os caracteres de volta aos bytes originais.
 function base64EmBytes(texto: string): Uint8Array<ArrayBuffer> {
   const conteudo = atob(texto);
   const bytes = new Uint8Array(new ArrayBuffer(conteudo.length));
@@ -18,6 +21,7 @@ function base64EmBytes(texto: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+// O segredo configurado no Worker fornece a chave usada pelas operações de criptografia.
 async function chaveDeCriptografia(segredo?: string): Promise<CryptoKey> {
   if (!segredo) throw new Error('Chave de proteção do e-mail não configurada no Worker.');
   const bytes = base64EmBytes(segredo);
@@ -25,6 +29,7 @@ async function chaveDeCriptografia(segredo?: string): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
+// Cada gravação usa um vetor aleatório novo, mesmo quando a pessoa repete a senha.
 export async function criptografarSenhaDeApp(
   senha: string,
   segredo: string,
@@ -38,6 +43,7 @@ export async function criptografarSenhaDeApp(
   return { cifra: bytesEmBase64(new Uint8Array(cifra)), vetor: bytesEmBase64(vetor) };
 }
 
+// A leitura precisa da chave correta e do vetor que acompanhou a senha cifrada.
 export async function descriptografarSenhaDeApp(
   cifra: string,
   vetor: string,
@@ -51,10 +57,12 @@ export async function descriptografarSenhaDeApp(
   return new TextDecoder().decode(bytes);
 }
 
+// A senha é protegida antes de ser gravada no banco de dados.
 export async function salvarSenhaDeApp(
   ambiente: AmbienteCredenciais,
   entrada: string,
 ): Promise<void> {
+  // Uma credencial externa configurada no Worker tem prioridade sobre a edição pelo painel.
   if (gmailConfigurado(ambiente)) throw Error('A credencial de envio é gerenciada no servidor.');
   const senha = entrada.replace(/\s/g, '');
   if (!/^[a-z\d]{16}$/i.test(senha)) throw new Error('A senha de app deve ter 16 caracteres.');
@@ -68,6 +76,7 @@ export async function salvarSenhaDeApp(
     .run();
 }
 
+// O envio pode usar os segredos do ambiente ou a senha de aplicativo recuperada do banco.
 export async function credenciaisGmail(ambiente: AmbienteCredenciais): Promise<SegredosGmail> {
   const segredos = {
     GMAIL_APP_PASSWORD: ambiente.GMAIL_APP_PASSWORD,
@@ -90,6 +99,7 @@ export async function credenciaisGmail(ambiente: AmbienteCredenciais): Promise<S
   };
 }
 
+// O painel só precisa saber se existe uma credencial disponível.
 export async function emailConfigurado(ambiente: AmbienteCredenciais): Promise<boolean> {
   if (gmailConfigurado(ambiente)) return true;
   if (!ambiente.EMAIL_ENCRYPTION_KEY) return false;

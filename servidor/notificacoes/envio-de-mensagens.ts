@@ -1,9 +1,11 @@
 // Monta um único resumo em UTF-8 e escolhe entre a senha de aplicativo e a autorização OAuth.
+// Estes campos informam de qual conta sai a mensagem e quem deve recebê-la.
 export interface PreferenciasEmail {
   remetente: string;
   destinatario: string;
 }
 
+// O resumo usa somente os dados necessários para identificar e abrir uma vaga.
 export interface VagaParaEmail {
   id: number;
   titulo: string;
@@ -12,6 +14,7 @@ export interface VagaParaEmail {
   tipo: string | null;
 }
 
+// Os segredos ficam no servidor e dependem da forma de conexão com o Gmail.
 export interface SegredosGmail {
   GMAIL_APP_PASSWORD?: string;
   GMAIL_CLIENT_ID?: string;
@@ -19,6 +22,7 @@ export interface SegredosGmail {
   GMAIL_REFRESH_TOKEN?: string;
 }
 
+// Conferimos se há senha de aplicativo ou um conjunto completo de credenciais OAuth.
 export function gmailConfigurado(segredos: SegredosGmail): boolean {
   return Boolean(
     segredos.GMAIL_APP_PASSWORD?.trim() ||
@@ -26,10 +30,12 @@ export function gmailConfigurado(segredos: SegredosGmail): boolean {
   );
 }
 
+// Verificamos o formato do endereço antes de incluí-lo nos cabeçalhos da mensagem.
 export function emailValido(endereco: string): boolean {
   return /^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+$/.test(endereco) && endereco.length <= 254;
 }
 
+// A API do Gmail recebe a mensagem codificada em uma variante de Base64 própria para URLs.
 function base64url(texto: string): string {
   const bytes = new TextEncoder().encode(texto);
   let binario = '';
@@ -37,6 +43,7 @@ function base64url(texto: string): string {
   return btoa(binario).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+// Montamos a mesma mensagem para as duas formas de envio disponíveis.
 export function montarMensagem(
   preferencias: PreferenciasEmail,
   vagas: VagaParaEmail[],
@@ -56,6 +63,7 @@ export function montarMensagem(
     senior: 'Sênior',
     lider_tecnico: 'Tech Lead',
   };
+  // O teste tem texto próprio. No resumo real, cada anúncio contribui com seus dados e link.
   const linhas = teste
     ? ['Este é um teste de envio do JobSignal.', 'As notificações de vagas usarão estes endereços.']
     : [
@@ -70,6 +78,7 @@ export function montarMensagem(
         'Confira os detalhes e candidate-se manualmente no site da vaga.',
       ];
   const corpo = linhas.join('\r\n');
+  // Codificamos o assunto em UTF-8 para preservar acentos nos leitores de e-mail.
   const assuntoCodificado = `=?UTF-8?B?${btoa([...new TextEncoder().encode(assunto)].map((byte) => String.fromCharCode(byte)).join(''))}?=`;
   return [
     `From: ${preferencias.remetente}`,
@@ -87,6 +96,7 @@ export function montarMensagem(
   ].join('\r\n');
 }
 
+// A sessão SMTP alterna comandos do JobSignal e respostas do servidor de e-mail.
 export async function conduzirSessaoSmtp(
   conexao: Pick<Socket, 'opened' | 'readable' | 'writable'>,
   preferencias: PreferenciasEmail,
@@ -100,6 +110,7 @@ export async function conduzirSessaoSmtp(
   const decodificador = new TextDecoder();
   const codificador = new TextEncoder();
   let pendente = '';
+  // Os dados chegam em pedaços. Acumulamos os bytes até formar uma linha completa.
   async function lerLinha(): Promise<string> {
     for (;;) {
       const fim = pendente.indexOf('\n');
@@ -115,6 +126,7 @@ export async function conduzirSessaoSmtp(
       if (pendente.length > 20_000) throw new Error('Resposta SMTP do Gmail maior que o esperado.');
     }
   }
+  // Uma resposta pode ocupar várias linhas. Conferimos o código que indica se a etapa foi aceita.
   async function aguardarResposta(esperados: number[]): Promise<string> {
     let linha: string;
     do {
@@ -127,12 +139,14 @@ export async function conduzirSessaoSmtp(
       throw new Error(`Gmail recusou a operação SMTP (código ${codigo}).`);
     return linha;
   }
+  // Cada comando é escrito na conexão e aguarda a resposta esperada antes do próximo.
   async function comando(valor: string, esperados: number[]): Promise<string> {
     await escritor.write(codificador.encode(`${valor}\r\n`));
     return aguardarResposta(esperados);
   }
   try {
     await aguardarResposta([220]);
+    // Primeiro identificamos o cliente e autenticamos a conta que vai enviar a mensagem.
     await comando('EHLO jobsignal', [250]);
     await comando('AUTH LOGIN', [334]);
     await comando(btoa(preferencias.remetente), [334]);
@@ -140,6 +154,7 @@ export async function conduzirSessaoSmtp(
     await comando(`MAIL FROM:<${preferencias.remetente}>`, [250]);
     await comando(`RCPT TO:<${preferencias.destinatario}>`, [250, 251]);
     await comando('DATA', [354]);
+    // O aviso ao chamador permite registrar a tentativa antes de transmitir o conteúdo.
     await antesDeEnviar?.();
     const conteudo = mensagem.replace(/(^|\r\n)\./g, '$1..');
     await escritor.write(codificador.encode(`${conteudo}\r\n.\r\n`));
@@ -156,6 +171,7 @@ export async function conduzirSessaoSmtp(
   }
 }
 
+// Aqui abrimos a conexão com o Gmail e entregamos a troca de comandos à função de sessão.
 async function enviarPeloSmtp(
   senhaDeApp: string,
   preferencias: PreferenciasEmail,
@@ -180,6 +196,7 @@ async function enviarPeloSmtp(
       antesDeEnviar,
     );
   } finally {
+    // O bloco finally cancela o temporizador e fecha a conexão mesmo se o envio falhar.
     clearTimeout(limite);
     try {
       await conexao.close();
@@ -189,6 +206,7 @@ async function enviarPeloSmtp(
   }
 }
 
+// O restante do projeto usa esta mesma função para testes e resumos reais.
 export async function enviarPeloGmail(
   segredos: SegredosGmail,
   preferencias: PreferenciasEmail,
@@ -197,12 +215,14 @@ export async function enviarPeloGmail(
   antesDeEnviar?: () => Promise<void>,
 ): Promise<string> {
   if (!gmailConfigurado(segredos)) throw new Error('Integração com Gmail ainda não configurada.');
+  // Uma senha de aplicativo seleciona SMTP. Sem ela, usamos a API do Gmail com OAuth.
   if (segredos.GMAIL_APP_PASSWORD?.trim()) {
     return enviarPeloSmtp(segredos.GMAIL_APP_PASSWORD, preferencias, vagas, teste, antesDeEnviar);
   }
   const credenciais = new URLSearchParams({
     client_id: segredos.GMAIL_CLIENT_ID!,
     client_secret: segredos.GMAIL_CLIENT_SECRET!,
+    // O token de renovação permite solicitar uma credencial de acesso temporária.
     refresh_token: segredos.GMAIL_REFRESH_TOKEN!,
     grant_type: 'refresh_token',
   });

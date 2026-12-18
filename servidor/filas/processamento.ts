@@ -7,6 +7,7 @@ import { reservarChamadaBrowserRun } from './limite-navegador.ts';
 import { concluirTarefa } from './execucoes.ts';
 // Reservar antes de consultar evita que duas entregas da mesma mensagem processem a fonte juntas.
 export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Promise<void> {
+  // A mensagem identifica a tarefa. A consulta recupera também o cadastro atual da fonte.
   const tarefa = await ambiente.DB.prepare(
     `SELECT t.id, t.execucao_id, t.estado, t.tentativas, f.id AS fonte_id, f.nome, f.url, f.plataforma, f.identificador, f.ativa, f.ultima_consulta
     FROM tarefas t JOIN fontes f ON f.id = t.fonte_id WHERE t.id = ?`,
@@ -19,6 +20,7 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
     tarefa.tentativas >= 3
   )
     return;
+  // Reservar com uma condição no banco evita que duas entregas processem a mesma tarefa juntas.
   const reservado = await ambiente.DB.prepare(
     `UPDATE tarefas SET estado = 'em_execucao', tentativas = tentativas + 1, iniciada_em = CURRENT_TIMESTAMP
     WHERE id = ? AND estado IN ('pendente','enfileirada','erro') AND tentativas < 3`,
@@ -26,6 +28,7 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
     .bind(tarefaId)
     .run();
   if (!reservado.meta.changes) return;
+  // Uma fonte pode ter sido pausada ou alterada depois de a busca entrar na fila.
   if (!tarefa.ativa || tarefa.plataforma === 'pendente') {
     await concluirTarefa(
       ambiente,
@@ -41,6 +44,7 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
   let lidas = 0;
   let novas = 0;
   try {
+    // Confirmamos a origem e lemos o perfil antes de pedir os anúncios ao site.
     const origem = identificarOrigem(tarefa.url);
     const configuracao = await configuracaoAtual(ambiente.DB);
     const vagas = await coletarVagas(
@@ -51,6 +55,7 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
       JSON.parse(configuracao.tipos),
     );
 
+    // Só uma coleta considerada completa permite registrar que um anúncio antigo deixou de aparecer.
     const completa =
       ['inhire', 'compleo', 'capgemini', 'ibm', 'nttdata', 'lever', 'ciandt'].includes(
         origem.plataforma,
@@ -63,6 +68,7 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
       configuracao,
       completa,
     ));
+    // Depois da gravação, atualizamos o estado da fonte e os totais vistos no histórico.
     await ambiente.DB.prepare(
       `UPDATE fontes SET estado = 'ativa', ultima_tentativa = CURRENT_TIMESTAMP, ultima_consulta = CURRENT_TIMESTAMP,
       ultimo_erro = NULL, total_vagas = ? WHERE id = ? AND ativa=1`,
@@ -71,12 +77,14 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
       .run();
     await concluirTarefa(ambiente, tarefaId, tarefa.execucao_id, 'concluida', null, lidas, novas);
   } catch (erro) {
+    // Se a coleta falha, registramos o erro no site para ajudar na investigação.
     const mensagem = erro instanceof Error ? erro.message.slice(0, 250) : 'Erro desconhecido.';
     await ambiente.DB.prepare(
       `UPDATE fontes SET estado = 'erro', ultima_tentativa = CURRENT_TIMESTAMP, ultimo_erro = ? WHERE id = ? AND ativa=1`,
     )
       .bind(mensagem, tarefa.fonte_id)
       .run();
+    // Uma cota diária esgotada exige tratamento diferente de um limite temporário de chamadas.
     const erroBrowserRun = /Browser Run/i.test(mensagem);
     const cotaDiariaEsgotada =
       erroBrowserRun && /Browser time limit exceeded for today/i.test(mensagem);
@@ -92,6 +100,7 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
       lidas,
       novas,
     );
+    // Ao lançar o erro de novo, avisamos a entrada do Worker que a mensagem precisa voltar à fila.
     if (repetir) throw new Error(mensagem);
   }
 }

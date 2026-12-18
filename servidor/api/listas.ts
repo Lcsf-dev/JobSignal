@@ -2,6 +2,7 @@ import { resposta } from './respostas.ts';
 
 // A linha extra indica se há outra página, sem fazer uma contagem a cada filtro.
 export async function listar(banco: D1Database, caminho: string, filtros: URLSearchParams) {
+  // A primeira página tem índice zero. O tamanho define quantos itens a interface quer exibir.
   const pagina = Number(filtros.get('pagina') ?? 0);
   const tamanho = Number(filtros.get('tamanho') ?? 30);
   if (
@@ -13,6 +14,7 @@ export async function listar(banco: D1Database, caminho: string, filtros: URLSea
     tamanho > 100
   )
     return resposta({ erro: 'Página inválida.' }, 400);
+  // Montamos em paralelo as condições SQL e os valores que preencherão seus parâmetros.
   const condicoes: string[] = [];
   const valores: string[] = [];
   const filtro = (nome: string) => filtros.get(nome)?.trim().slice(0, 100) ?? '';
@@ -25,6 +27,7 @@ export async function listar(banco: D1Database, caminho: string, filtros: URLSea
     }
   }
   let consulta: string, ordem: string;
+  // O mesmo mecanismo de paginação atende sites, histórico de buscas e vagas.
   if (caminho === '/api/fontes') {
     consulta = 'SELECT * FROM fontes';
     condicoes.push(filtro('situacao') === 'excluida' ? "estado='excluida'" : "estado!='excluida'");
@@ -36,12 +39,14 @@ export async function listar(banco: D1Database, caminho: string, filtros: URLSea
     ordem = 'criada_em DESC,id DESC';
   } else if (caminho === '/api/execucoes') {
     consulta = `SELECT e.*,(SELECT COALESCE(sum(vagas_novas),0) FROM tarefas WHERE execucao_id=e.id) AS novas FROM execucoes e`;
+    // Ajustamos a data da busca ao horário de Brasília antes de compará-la ao dia escolhido.
     adicionar('data', "date(iniciada_em,'-3 hours')=?");
     ordem = 'id DESC';
   } else {
     consulta = `SELECT v.*, f.nome AS fonte_nome,f.plataforma,
  (SELECT count(*) FROM vagas outra WHERE outra.url=v.url AND outra.id<>v.id AND outra.encerrada_em IS NULL) AS repeticoes
  FROM vagas v JOIN fontes f ON f.id=v.fonte_id`;
+    // O histórico consulta anúncios arquivados. A lista ativa separa os demais pela classificação.
     if (filtro('arquivadas') === '1') {
       condicoes.push('v.arquivada_em IS NOT NULL');
       ordem = 'v.arquivada_em DESC,v.id DESC';
@@ -62,6 +67,7 @@ export async function listar(banco: D1Database, caminho: string, filtros: URLSea
     adicionar('plataforma', 'f.plataforma=?');
     adicionar('modalidade', 'v.modalidade=?');
     if (filtro('noturna') === '1') condicoes.push('v.noturna=1');
+    // Uma vaga remota continua elegível mesmo quando a pessoa escolheu uma UF para trabalho presencial.
     if (filtro('uf') && filtro('modalidade') !== 'remoto') {
       adicionar('uf', "(v.modalidade='remoto' OR instr(v.estados,?)>0)");
     }
@@ -76,6 +82,7 @@ export async function listar(banco: D1Database, caminho: string, filtros: URLSea
       ordem =
         "(v.acompanhamento='interesse') DESC,(v.visualizada_em IS NULL) DESC,v.primeira_deteccao DESC,v.id DESC";
   }
+  // Unimos os filtros ativos e calculamos quantas linhas anteriores à página devem ser puladas.
   const onde = condicoes.length ? ' WHERE ' + condicoes.join(' AND ') : '';
   return resposta(
     (

@@ -15,8 +15,10 @@ export async function salvarPreferencias(
   ambiente: Ambiente,
   requisicao: Request,
 ): Promise<Response> {
+  // O corpo chega como dados externos. Validamos o perfil, os níveis e os horários antes de gravar.
   const dados = await corpoJson(requisicao);
   const tipos = dados['tipos'];
+  // Clientes antigos podem omitir o perfil. Nesse caso usamos as preferências iniciais.
   const perfil = dados['perfil'] ?? perfilInicial;
   if (!perfilValido(perfil))
     return resposta({ erro: 'Confira as modalidades e os estados escolhidos.' }, 400);
@@ -41,6 +43,7 @@ export async function salvarPreferencias(
       400,
     );
   }
+  // Os parâmetros seguem a ordem das colunas para salvar as preferências na mesma operação.
   await ambiente.DB.prepare(
     `UPDATE configuracao
      SET perfil = ?, horario_manha = ?, horario_noite = ?, tipos = ?, pausado = ?,
@@ -66,6 +69,7 @@ export async function salvarPreferencias(
 
 // A senha é gravada separadamente do perfil e nunca é devolvida ao navegador.
 export async function gravarCredencial(ambiente: Ambiente, requisicao: Request): Promise<Response> {
+  // A senha segue uma rota separada para ficar fora da resposta comum de configurações.
   const dados = await corpoJson(requisicao);
   if (typeof dados['senha'] !== 'string')
     return resposta({ erro: 'Informe a senha de app do Gmail.' }, 400);
@@ -82,6 +86,7 @@ export async function gravarCredencial(ambiente: Ambiente, requisicao: Request):
 
 // O teste usa os endereços já salvos no servidor.
 export async function testarEnvio(ambiente: Ambiente): Promise<Response> {
+  // A mensagem de teste usa as preferências já gravadas e as credenciais disponíveis no servidor.
   const configuracao = await configuracaoAtual(ambiente.DB);
   const segredos = await credenciaisGmail(ambiente);
   if (!gmailConfigurado(segredos))

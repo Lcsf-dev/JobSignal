@@ -7,7 +7,9 @@ import { resposta } from './respostas.ts';
 
 // Mostra os indicadores e as preferências sem carregar todas as listas.
 export async function consultarPainel(ambiente: Ambiente): Promise<Response> {
+  // Começamos pelas preferências que determinam a agenda e as opções mostradas na tela.
   const configuracao = await configuracaoAtual(ambiente.DB);
+  // Promise.all aguarda consultas independentes. A ordem dos resultados acompanha a das consultas.
   const [fontes, vagas, pendentes, ultima, indicadores, plataformas, ativa] = await Promise.all([
     ambiente.DB.prepare(
       `SELECT COUNT(*) AS cadastradas,
@@ -30,6 +32,7 @@ export async function consultarPainel(ambiente: Ambiente): Promise<Response> {
     ambiente.DB.prepare(
       "SELECT COUNT(*) AS total FROM vagas WHERE classificacao = 'pendente' AND arquivada_em IS NULL AND encerrada_em IS NULL",
     ).first<{ total: number }>(),
+    // A busca mais recente pode já ter terminado. Outra consulta identifica a busca ainda ativa.
     ambiente.DB.prepare('SELECT * FROM execucoes ORDER BY id DESC LIMIT 1').first(),
     ambiente.DB.prepare(
       `SELECT
@@ -58,11 +61,13 @@ export async function consultarPainel(ambiente: Ambiente): Promise<Response> {
     },
     credencialExterna: gmailConfigurado(ambiente),
     emailConfigurado: await emailConfigurado(ambiente),
+    // A previsão é recalculada com os horários atuais sempre que o painel pede o resumo.
     proximaBusca: proximaBusca(configuracao),
     fontesCadastradas: fontes?.cadastradas ?? 0,
     fontesAtivas: fontes?.ativas ?? 0,
     fontesSemIntegracao: fontes?.sem_integracao ?? 0,
     fontesPausadas: fontes?.pausadas ?? 0,
+    // Quando a contagem não está disponível, o painel recebe zero.
     vagasElegiveis: vagas?.total ?? 0,
     vagasPendentes: pendentes?.total ?? 0,
     ultimaExecucao: ultima,

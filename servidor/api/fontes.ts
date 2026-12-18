@@ -4,12 +4,14 @@ import { resposta, corpoJson } from './respostas.ts';
 
 // A identificação do endereço não grava dados.
 export async function verificarIntegracao(requisicao: Request): Promise<Response> {
+  // Esta etapa reconhece o endereço antes que a pessoa confirme o cadastro.
   const dados = await corpoJson(requisicao);
   return resposta(identificarOrigem(String(dados['url'] ?? '')));
 }
 
 // O cadastro da mesma URL recupera o registro se ele havia sido removido.
 export async function cadastrarFonte(ambiente: Ambiente, requisicao: Request): Promise<Response> {
+  // Validamos o nome e a URL recebidos do formulário antes de escrever no banco.
   const dados = await corpoJson(requisicao);
   const nome = String(dados['nome'] ?? '')
     .trim()
@@ -17,6 +19,7 @@ export async function cadastrarFonte(ambiente: Ambiente, requisicao: Request): P
   if (!nome || typeof dados['url'] !== 'string')
     return resposta({ erro: 'Informe nome e URL da página de vagas.' }, 400);
   const origem = identificarOrigem(dados['url']);
+  // A URL identifica a fonte. Em caso de conflito, só reativamos um cadastro que havia sido excluído.
   const inclusao = await ambiente.DB.prepare(
     `INSERT INTO fontes (nome, url, plataforma, identificador, ativa, estado)
      VALUES (?, ?, ?, ?, ?, ?)
@@ -29,6 +32,7 @@ export async function cadastrarFonte(ambiente: Ambiente, requisicao: Request): P
        ultimo_erro = NULL
      WHERE fontes.estado = 'excluida'`,
   )
+    // bind associa os valores aos pontos de interrogação na ordem em que aparecem na consulta.
     .bind(
       nome,
       origem.url,
@@ -48,6 +52,7 @@ export async function editarFonte(
   requisicao: Request,
   id: number,
 ): Promise<Response> {
+  // Buscamos o cadastro atual porque uma edição pode alterar somente parte dos campos.
   const dados = await corpoJson(requisicao);
   const atual = await ambiente.DB.prepare('SELECT * FROM fontes WHERE id = ?')
     .bind(id)
@@ -82,6 +87,7 @@ export async function editarFonte(
 
 // A exclusão apenas desativa e oculta a fonte.
 export async function removerFonte(ambiente: Ambiente, id: number): Promise<Response> {
+  // A exclusão desativa o site e guarda o histórico para que seja possível recuperá-lo.
   await ambiente.DB.prepare(`UPDATE fontes SET ativa = 0, estado = 'excluida' WHERE id = ?`)
     .bind(id)
     .run();

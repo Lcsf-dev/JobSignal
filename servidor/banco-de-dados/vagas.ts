@@ -11,10 +11,13 @@ export async function gravarVagas(
   configuracao: Configuracao,
   listaCompleta: boolean,
 ) {
+  // As preferências foram gravadas em texto JSON e precisam voltar a ser listas e objetos.
   const tipos = JSON.parse(configuracao.tipos) as TipoVaga[];
+  // O Map conserva uma entrada por identificador para não contar o mesmo anúncio duas vezes na coleta.
   const unicas = new Map(vagas.map((vaga) => [vaga.idExterno, vaga]));
   const perfil = JSON.parse(configuracao.perfil);
   const registros = [...unicas.values()].map((vaga) => {
+    // Extraímos modalidade, jornada e estados uma única vez e passamos o resultado ao classificador.
     const caracteristicas = identificarCaracteristicas(vaga);
     const resultado = classificar(
       vaga,
@@ -28,8 +31,10 @@ export async function gravarVagas(
   // Cada lote é uma transação. A primeira operação identifica as inclusões reais.
   // A segunda atualiza apenas registros já conhecidos, inclusive se voltaram a abrir.
   let novas = 0;
+  // Dividimos uma lista grande em lotes para limitar o número de comandos por chamada.
   for (let inicio = 0; inicio < registros.length; inicio += 50) {
     const lote = registros.slice(inicio, inicio + 50);
+    // Cada vaga produz dois comandos. O primeiro tenta criar o registro e o segundo atualiza os dados.
     const comandos = lote.flatMap((vaga) => [
       banco
         .prepare(
@@ -50,6 +55,7 @@ export async function gravarVagas(
           vaga.publicadaEm ?? null,
           vaga.marcadores.join(','),
         ),
+      // Quando a vaga reaparece, atualizamos os dados coletados sem apagar as ações da pessoa.
       banco
         .prepare(
           `UPDATE vagas SET modalidade=?,noturna=?,estados=?,titulo=?,empresa=?,url=?,localidade=?,publicada_em=COALESCE(?,publicada_em),
@@ -74,6 +80,7 @@ export async function gravarVagas(
         ),
     ]);
     const resultados = await banco.batch(comandos);
+    // Em cada par, só o comando de índice par é uma tentativa de inclusão e pode contar como vaga nova.
     novas += resultados.reduce(
       (soma, item, indice) => soma + (indice % 2 === 0 ? item.meta.changes : 0),
       0,
@@ -81,6 +88,7 @@ export async function gravarVagas(
   }
   // Listagens parciais e consultas com erro nunca devem encerrar oportunidades.
   if (listaCompleta) {
+    // Uma primeira ausência fica registrada. A segunda consecutiva marca o encerramento da vaga.
     await banco
       .prepare(
         `UPDATE vagas SET ausencias=ausencias+1,
@@ -90,5 +98,6 @@ export async function gravarVagas(
       .bind(fonte, JSON.stringify([...unicas.keys()]))
       .run();
   }
+  // A fila recebe duas medidas distintas, o total de anúncios únicos lidos e quantos eram novos.
   return { novas, lidas: registros.length };
 }
