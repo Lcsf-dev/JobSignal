@@ -1,7 +1,7 @@
-# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
-
-# Compiled output
+# Compilação e arquivos temporários
+/compilado
 /dist
+/.playwright-mcp
 /node_modules
 /.wrangler
 .dev.vars
@@ -10,12 +10,11 @@
 /out-tsc
 /bazel-out
 
-# Node
-/node_modules
+# Node.js
 npm-debug.log
 yarn-error.log
 
-# IDEs and editors
+# Ambientes de desenvolvimento e editores
 .idea/
 .project
 .classpath
@@ -33,7 +32,7 @@ yarn-error.log
 !.vscode/mcp.json
 .history/*
 
-# Miscellaneous
+# Outros arquivos gerados
 /.angular/cache
 .sass-cache/
 /connect.lock
@@ -43,6 +42,13 @@ testem.log
 /typings
 __screenshots__/
 
-# System files
+# Arquivos do sistema
 .DS_Store
 Thumbs.db
+
+# Arquivos pessoais e credenciais locais
+/chave-logo/
+/acesso-pessoal/
+.dev.vars.*
+.env.*
+!.env.example
