@@ -61,6 +61,14 @@ Edite as telas em [interface](interface/), os recursos estáticos em [publico](p
 
 As imagens ficam em [publico/imagens](publico/imagens/). A pasta [identidade-visual](publico/imagens/identidade-visual/) reúne o original, o logotipo otimizado e o ícone. A pasta [documentacao](publico/imagens/documentacao/) guarda as capturas do README. O Angular copia apenas os caminhos listados em `assets` no [angular.json](angular.json). Ao incluir uma imagem para as telas, acrescente o caminho nessa lista e use a URL sem o prefixo `publico/`.
 
+### Organização e limpeza local
+
+O [Explorador do VS Code](.vscode/settings.json) oculta as pastas das ferramentas, as dependências, a compilação e o arquivo de acesso local. Para voltar a ver algum item, abra as configurações da área de trabalho, procure por `files.exclude` e desmarque a regra correspondente. Se adicionar rotinas do GitHub Actions, desmarque também `.github` para visualizar os fluxos.
+
+O cache em disco do Angular está desativado. A compilação normal mantém a saída para testes com o Worker. Depois de uma publicação bem-sucedida pelo comando `npm run publicar`, o npm executa a [limpeza dos temporários](configuracoes/limpar-temporarios.mjs). Ela remove apenas arquivos reconhecidos em `compilado/` e diretórios vazios previstos pelo script, incluindo `.wrangler/tmp/`.
+
+Ao terminar os testes locais, encerre o Worker antes de usar `npm run limpar`. Para voltar a testar, execute `npm run build` antes de `npm run dev:worker`. O banco em `.wrangler/state/` e as credenciais ficam fora da limpeza.
+
 ## 🛠️ Desenvolvimento local
 
 **Pré-requisitos:** Node.js e npm compatíveis com as versões declaradas em `package.json`. Para usar recursos remotos, autentique o Wrangler na conta Cloudflare que contém o projeto.
