@@ -1,12 +1,15 @@
+/* No Angular, :host representa a tag do componente. A largura do menu também define o recuo do conteúdo. */
 :host {
   display: block;
   --lateral: 238px;
 }
+/* Enquanto a sessão é recuperada, centralizamos a mensagem de espera. */
 .central {
   min-height: 100vh;
   display: grid;
   place-items: center;
 }
+/* A tela de acesso separa o formulário da ilustração em telas grandes. */
 .acesso {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -24,6 +27,7 @@
   font-size: 1.05rem;
   margin: 20px 0;
 }
+/* O formulário reúne a chave e a ação de entrada no mesmo bloco. */
 .acesso form {
   margin: 34px 0 18px;
 }
@@ -31,12 +35,14 @@
   width: 100%;
   height: 48px;
 }
+/* A ilustração ocupa o espaço ao lado do formulário. */
 .arte {
   background: radial-gradient(circle at 50% 50%, #147ceb, #0547b0 60%, #052867);
   display: grid;
   place-items: center;
   overflow: hidden;
 }
+/* A unidade vw acompanha a largura da janela. Medidas iguais mantêm o radar quadrado antes de arredondar. */
 .radar {
   width: 24vw;
   height: 24vw;
@@ -53,6 +59,7 @@
   place-items: center;
 }
 .radar i,
+/* Os elementos virtuais before e after desenham detalhes sem acrescentar tags ao HTML. */
 .radar:after,
 .radar:before {
   content: '';
@@ -73,6 +80,7 @@
   top: 102%;
   left: 103%;
 }
+/* O menu lateral usa a largura definida em :host para reservar seu espaço. */
 aside {
   position: fixed;
   inset: 0 auto 0 0;
@@ -97,6 +105,7 @@ aside .legenda {
   color: var(--secundario);
   font-size: 0.65rem;
 }
+/* O menu lateral e a barra de celular compartilham o alinhamento dos botões. */
 aside button,
 .inferior button {
   background: none;
@@ -104,6 +113,7 @@ aside button,
   color: var(--secundario);
   gap: 12px;
 }
+/* O atributo de acessibilidade que identifica a página atual também ativa o destaque visual. */
 button[aria-current='page'] {
   color: var(--azul);
   background: var(--claro);
@@ -111,9 +121,11 @@ button[aria-current='page'] {
 .sair {
   margin-top: auto;
 }
+/* O recuo evita que o menu fixo cubra o conteúdo da página. */
 .corpo {
   margin-left: var(--lateral);
 }
+/* O cabeçalho alinha a navegação, o andamento da busca e a ação de atualizar. */
 header {
   height: 70px;
   border-bottom: 1px solid var(--borda);
@@ -135,6 +147,7 @@ header .andamento {
 header .andamento + button {
   margin-left: 0;
 }
+/* A área principal concentra o conteúdo da aba selecionada. */
 .corpo main {
   padding: 32px 4%;
   max-width: 1450px;
@@ -147,9 +160,11 @@ footer {
   color: var(--secundario);
   padding: 22px;
 }
+/* Os controles exclusivos de celular começam ocultos. */
 .movel {
   display: none;
 }
+/* Em janelas de até 800 pixels, a navegação passa para a parte inferior. */
 @media (max-width: 800px) {
   .movel {
     display: flex;
@@ -159,6 +174,7 @@ footer {
   .arte {
     display: none;
   }
+  /* A classe aberta, definida no HTML, traz o menu lateral de volta sobre a página. */
   aside.aberta {
     display: flex;
     width: min(94%, 320px);
@@ -168,6 +184,7 @@ footer {
     right: 12px;
     top: 28px;
   }
+  /* O fundo ocupa a tela para captar o clique que fecha o menu. */
   .fundo {
     position: fixed;
     inset: 0;
@@ -175,6 +192,7 @@ footer {
     border-radius: 0;
     z-index: 5;
   }
+  /* Sem menu lateral permanente, o conteúdo pode usar toda a largura. */
   .corpo {
     margin: 0;
   }
@@ -195,6 +213,7 @@ footer {
   footer {
     padding-bottom: calc(100px + env(safe-area-inset-bottom));
   }
+  /* A posição fixa mantém os atalhos ao alcance mesmo ao rolar a lista. */
   .inferior {
     position: fixed;
     bottom: 0;

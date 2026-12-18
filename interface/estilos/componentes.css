@@ -1,4 +1,5 @@
 /* Os cartões e filtros têm a mesma estrutura em todas as listas. */
+/* Cartões e indicadores compartilham fundo e contorno para formar uma unidade visual. */
 .cartao,
 .metricas button {
   background: var(--papel);
@@ -15,6 +16,7 @@
 .cartao > button {
   margin: 6px 6px 0 0;
 }
+/* O mesmo alinhamento distribui títulos e ações. As regras seguintes refinam cada grupo. */
 .linha,
 .titulo,
 .acoes,
@@ -40,6 +42,7 @@
   min-height: 48px;
   padding: 12px 22px;
 }
+/* A legenda identifica a seção sem competir visualmente com o título. */
 .legenda {
   font-weight: 750;
   font-size: 0.7rem;
@@ -48,6 +51,7 @@
   letter-spacing: 0.13em;
   margin: 0 0 9px;
 }
+/* Os campos são distribuídos em colunas que se adaptam à largura disponível. */
 .campos,
 .escolhas {
   display: grid;
@@ -59,6 +63,7 @@
 .escolhas {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
 }
+/* As siglas dos estados ocupam menos espaço que os nomes das modalidades. */
 .estados {
   grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
   gap: 7px;
@@ -67,6 +72,7 @@
 .escolhas label {
   margin: 0;
 }
+/* Os controles de página ficam agrupados para facilitar a navegação pela lista. */
 .paginacao {
   justify-content: center;
 }
@@ -82,6 +88,7 @@ form.acoes,
 .avisos {
   margin-bottom: 18px;
 }
+/* A classe ativo acompanha a aba escolhida no componente Angular. */
 .abas button {
   background: transparent;
   color: var(--secundario);
@@ -93,6 +100,7 @@ form.acoes,
 .abas .ativo:hover:not(:disabled) {
   background: #064caa;
 }
+/* A mensagem acompanha a rolagem para manter avisos e ações de desfazer visíveis. */
 .mensagem {
   position: sticky;
   top: 10px;
@@ -117,6 +125,7 @@ form.acoes,
   margin-left: 0;
 }
 .mensagem.falha,
+/* As regras de erro distinguem ações de risco e falhas das mensagens comuns. */
 .perigo {
   color: #a33132;
   background: #fff0f1;
@@ -124,6 +133,7 @@ form.acoes,
 .mensagem.falha {
   border-color: #eab4b8;
 }
+/* Os selos destacam informações curtas, como a situação de uma vaga. */
 .selo {
   font-weight: 650;
   font-size: 0.78rem;
@@ -142,6 +152,7 @@ form.acoes,
   background: #fff3dc;
   color: #865219;
 }
+/* O avatar reserva um espaço regular para identificar visualmente a empresa. */
 .avatar {
   display: grid;
   place-items: center;
@@ -153,11 +164,13 @@ form.acoes,
   border-radius: 13px;
   font-size: 1.12rem;
 }
+/* Uma lista vazia usa um único bloco com orientação para o próximo passo. */
 .vazio {
   text-align: center;
   color: var(--secundario);
   padding: 38px 14px;
 }
+/* Em telas estreitas, botões e campos mudam de tamanho para caber na largura disponível. */
 @media (max-width: 600px) {
   .abas {
     gap: 4px;

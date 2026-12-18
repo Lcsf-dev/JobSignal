@@ -1,4 +1,5 @@
 /* Painel e ações rápidas. */
+/* Os três grupos usam grade. Cada grupo define abaixo quantas colunas precisa. */
 .metricas,
 .dupla,
 .sites {
@@ -9,6 +10,7 @@
 .metricas {
   margin-bottom: 18px;
 }
+/* Cada indicador também é um botão que leva à lista correspondente. */
 .metricas button {
   display: block;
   text-align: left;
@@ -31,6 +33,7 @@
 .metricas small {
   font-weight: 400;
 }
+/* A base dos ícones é compartilhada. nth-child escolhe uma cor pela posição do indicador. */
 .metricas js-icone {
   float: right;
   color: var(--azul);
@@ -53,9 +56,11 @@
   color: #b35b04;
   background: #fff0df;
 }
+/* Duas colunas de largura igual permitem comparar os cartões lado a lado. */
 .dupla {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* Este cartão destaca o horário da próxima execução automática. */
 .proxima {
   background:
     radial-gradient(circle at 94% 94%, #12d5cc 0 5px, transparent 6px),
@@ -75,12 +80,14 @@
 .proxima button {
   color: white;
 }
+/* O elemento progress representa a parcela de tarefas concluídas na busca. */
 progress {
   width: 100%;
   accent-color: #00867a;
   height: 12px;
   margin: 2px 0 8px;
 }
+/* A prévia do painel e o cartão completo alinham o avatar com os dados da vaga. */
 .previa,
 .identidade {
   display: flex;
@@ -113,6 +120,7 @@ progress {
   margin: 5px 0;
 }
 .local,
+/* Limitamos a altura de endereços longos para que uma URL não domine o cartão. */
 .endereco {
   font-size: 0.87rem;
   display: -webkit-box;
@@ -120,6 +128,7 @@ progress {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* As etiquetas agrupam os atributos reconhecidos no anúncio. */
 .etiquetas {
   display: flex;
   flex-wrap: wrap;
@@ -130,6 +139,7 @@ progress {
   padding: 10px 14px;
   border-radius: 10px;
 }
+/* A página Sites reserva uma coluna para o cadastro e outra maior para a lista. */
 .sites {
   grid-template-columns: minmax(245px, 1fr) minmax(0, 2fr);
   align-items: start;
@@ -137,11 +147,13 @@ progress {
 .sites .campos {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
 }
+/* A separação visual ajuda a distinguir os resultados de cada fonte na mesma busca. */
 .tarefa {
   border-top: 1px solid var(--borda);
   margin-top: 12px;
   padding-top: 12px;
 }
+/* A área de salvamento acompanha a rolagem quando há mudanças nas preferências. */
 .salvar {
   position: sticky;
   bottom: 12px;
@@ -151,6 +163,7 @@ progress {
   background: white;
   border-radius: 16px;
 }
+/* Com menos largura, a grade do painel e o cadastro de sites precisam de menos colunas. */
 @media (max-width: 1140px) {
   .metricas {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -159,6 +172,7 @@ progress {
     grid-template-columns: 1fr;
   }
 }
+/* No celular, a área de salvar precisa deixar espaço para a navegação inferior. */
 @media (max-width: 800px) {
   .salvar {
     bottom: calc(78px + env(safe-area-inset-bottom));
@@ -168,6 +182,7 @@ progress {
     gap: 0;
   }
 }
+/* Nas menores telas, compactamos indicadores e prévias para evitar rolagem lateral. */
 @media (max-width: 550px) {
   .metricas {
     gap: 9px;
@@ -198,6 +213,7 @@ progress {
   }
 }
 
+/* O painel de filtros usa details. O atributo open distingue o estado expandido. */
 .filtros {
   margin: 0 0 18px;
   padding-block: 8px;
@@ -209,9 +225,11 @@ progress {
 .filtros[open] {
   padding-bottom: 20px;
 }
+/* Sem alterações pendentes, a barra de salvar volta à posição normal do formulário. */
 .salvar:not(.alterada) {
   position: static;
 }
+/* Em telas pequenas, as abas ficam em duas colunas e o botão de salvar ganha espaço. */
 @media (max-width: 550px) {
   .abas {
     display: grid;

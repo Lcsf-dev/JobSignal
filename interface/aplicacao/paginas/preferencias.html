@@ -1,3 +1,4 @@
+<!-- Estas preferências orientam as próximas coletas. Os filtros da página Vagas consultam anúncios já salvos. -->
 <div class="titulo">
   <div>
     <div class="legenda">Configurações</div>
@@ -5,11 +6,14 @@
     <p>As preferências valem para as próximas consultas e alertas.</p>
   </div>
 </div>
+<!-- O Angular reúne os campos em ngForm. Ao enviar, salvar() encaminha os valores ao servidor. -->
 <form (ngSubmit)="salvar()" #formulario="ngForm">
+  <!-- O fieldset bloqueia os controles juntos enquanto a sessão processa uma ação. -->
   <fieldset [disabled]="sessao.ocupado()">
     <section class="cartao">
       <h2>Nível de experiência</h2>
       <p>Selecione um ou mais níveis de tecnologia.</p>
+      <!-- O laço transforma cada nível disponível em uma opção que pode ser marcada ou desmarcada. -->
       <div class="escolhas">
         @for (tipo of tipos; track tipo) {
           <label class="opcao"
@@ -21,10 +25,12 @@
           >
         }
       </div>
+      <!-- Uma lista vazia significa que nenhum nível foi selecionado. -->
       @if (!configuracao.tipos.length) {
         <p class="perigo">Escolha pelo menos um nível.</p>
       }
     </section>
+    <!-- É possível aceitar mais de uma modalidade de trabalho no mesmo perfil. -->
     <section class="cartao">
       <h2>Modalidade e localização</h2>
       <p>
@@ -45,6 +51,7 @@
       @if (!configuracao.perfil.modalidades.length) {
         <p class="perigo">Escolha pelo menos uma modalidade.</p>
       }
+      <!-- O filtro por estado só afeta trabalho presencial ou híbrido. As vagas remotas ficam fora dessa restrição. -->
       @if (
         configuracao.perfil.modalidades.includes('presencial') ||
         configuracao.perfil.modalidades.includes('hibrido')
@@ -57,6 +64,7 @@
               : 'Todos os estados. Selecione as UFs para restringir a busca.'
           }}
         </p>
+        <!-- Uma opção por UF permite montar a lista de estados aceitos sem digitar siglas. -->
         <div class="escolhas estados">
           @for (uf of estados; track uf) {
             <label class="opcao"
@@ -70,6 +78,7 @@
         </div>
         <button type="button" (click)="configuracao.perfil.estados = []">Limpar seleção</button>
       }
+      <!-- Ao ativar este critério, o sistema procura evidências de jornada noturna no anúncio. -->
       <h3>Turno</h3>
       <label class="opcao"
         ><input type="checkbox" name="noturnas" [(ngModel)]="configuracao.perfil.noturnas" />Somente
@@ -78,6 +87,7 @@
       <small>Sem confirmação do turno, a vaga fica pendente quando esta opção está ativa.</small>
     </section>
     <div class="dupla">
+      <!-- As opções afirmativas são independentes e permitem incluir os públicos selecionados. -->
       <section class="cartao">
         <h2>Vagas afirmativas</h2>
         <label class="opcao"
@@ -92,6 +102,7 @@
           />Incluir vagas para mulheres</label
         >
       </section>
+      <!-- Os horários orientam o agendamento. Pausar a rotina mantém a busca manual disponível. -->
       <section class="cartao">
         <h2>Agenda diária</h2>
         <p>Horário de Brasília. A busca manual continua disponível durante a pausa.</p>
@@ -116,6 +127,7 @@
         >
       </section>
     </div>
+    <!-- O resumo usa os endereços configurados aqui quando as notificações estão ativas. -->
     <section class="cartao">
       <h2>Notificações por e-mail</h2>
       <label class="opcao"
@@ -140,6 +152,7 @@
             [(ngModel)]="configuracao.email_destinatario"
         /></label>
       </div>
+      <!-- O formulário informa se algum campo viola as regras de validação. -->
       @if (formulario.invalid) {
         <p class="perigo">Confira os horários e os endereços de e-mail.</p>
       }
@@ -150,6 +163,7 @@
             : 'Configure uma senha de aplicativo do Gmail para receber alertas.'
         }}
       </p>
+      <!-- A configuração da senha de aplicativo aparece quando a credencial não é gerenciada externamente. -->
       @if (!sessao.estado()?.credencialExterna) {
         <button type="button" (click)="mostrarSenha = !mostrarSenha; senha = ''">
           {{
@@ -160,6 +174,7 @@
                 : 'Configurar Gmail'
           }}
         </button>
+        <!-- Os campos de senha só aparecem ao iniciar a configuração ou a troca da credencial. -->
         @if (mostrarSenha) {
           <p>
             Crie uma
@@ -192,15 +207,18 @@
       >
         Enviar e-mail de teste
       </button>
+      <!-- Enquanto houver alterações por salvar, os botões de testar o envio e gravar a senha ficam bloqueados. -->
       @if (alterada()) {
         <small>Salve as preferências antes de testar o envio ou alterar a senha.</small>
       }
     </section>
+    <!-- Sair encerra o acesso nesta aba e mantém os dados salvos no servidor. -->
     <section class="cartao linha">
       <h2>Sessão pessoal</h2>
       <button type="button" (click)="sessao.sair()">Sair da sessão</button>
     </section>
   </fieldset>
+  <!-- O resultado de alterada() controla o destaque visual da área de salvamento. -->
   <div class="salvar" [class.alterada]="alterada()">
     <small>{{ alterada() ? 'Alterações não salvas' : 'Preferências atualizadas' }}</small
     ><button class="primario" [disabled]="sessao.ocupado() || formulario.invalid || !alterada()">

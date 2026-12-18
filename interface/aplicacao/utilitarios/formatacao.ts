@@ -1,3 +1,4 @@
+// O servidor envia códigos curtos. Esta tabela fornece os textos que aparecem na interface.
 const nomes: Record<string, string> = {
   estagio: 'Estágio',
   trainee: 'Trainee',
@@ -35,25 +36,30 @@ const nomes: Record<string, string> = {
   vagas: 'Vagas.com',
   integracao_pendente: 'Sem integração',
 };
+// Centralizar os rótulos mantém o mesmo nome em filtros, indicadores e cartões.
 export function rotulo(valor?: string | null) {
   return valor
     ? (nomes[valor] ?? valor.charAt(0).toUpperCase() + valor.slice(1).replaceAll('_', ' '))
     : 'A confirmar';
 }
 // O banco usa UTC. A previsão já está no horário de Brasília.
+// O fuso explícito faz os horários seguirem Brasília mesmo em outro computador.
 const formato = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
   timeStyle: 'short',
   timeZone: 'America/Sao_Paulo',
 });
+// As datas do banco chegam com espaço e sem fuso. T e Z indicam ao navegador a hora em UTC.
 function instante(valor: string) {
   return new Date(valor.includes('T') ? valor : valor.replace(' ', 'T') + 'Z');
 }
+// Tratamos a ausência de data e o valor inválido antes de exibir o horário.
 export function data(valor?: string | null) {
   if (!valor) return 'Ainda não';
   const momento = instante(valor);
   return isNaN(momento.getTime()) ? 'Não informada' : formato.format(momento);
 }
+// Comparamos o dia previsto com hoje e amanhã para facilitar a leitura da agenda.
 export function previsao(valor: string | null) {
   if (!valor) return 'Em pausa';
   if (valor.includes('T')) return data(valor);
@@ -63,6 +69,7 @@ export function previsao(valor: string | null) {
   const local = dia.split('-').reverse().join('/');
   return (local === hoje ? 'Hoje' : local === amanha ? 'Amanhã' : local) + ' às ' + hora;
 }
+// A diferença entre os instantes permite mostrar quanto tempo a consulta levou.
 export function duracao(inicio: string, fim: string | null) {
   const segundos = Math.max(
     0,

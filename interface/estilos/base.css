@@ -1,4 +1,5 @@
 /* Cores e medidas compartilhadas pelas páginas. */
+/* As variáveis declaradas em :root ficam disponíveis no documento inteiro por meio de var(). */
 :root {
   --fundo: #f4f7fc;
   --texto: #102947;
@@ -14,9 +15,11 @@
   color: var(--texto);
   background: var(--fundo);
 }
+/* Com border-box, a largura informada já inclui as bordas e o espaço interno. */
 * {
   box-sizing: border-box;
 }
+/* Remover os padrões do navegador evita espaços diferentes entre controles equivalentes. */
 body,
 h1,
 h2,
@@ -30,6 +33,7 @@ fieldset {
   border: 0;
   padding: 0;
 }
+/* Os títulos compartilham uma base. Cada nível ajusta o próprio tamanho logo abaixo. */
 h1,
 h2,
 h3 {
@@ -50,6 +54,7 @@ h3 {
   font-size: 1rem;
   margin-top: 22px;
 }
+/* Parágrafos e textos auxiliares usam uma hierarquia visual diferente dos títulos. */
 p,
 small {
   color: var(--secundario);
@@ -70,12 +75,14 @@ strong,
 b {
   font-weight: 700;
 }
+/* Os controles de formulário seguem a tipografia da página. */
 button,
 input,
 select {
   font: inherit;
   color: inherit;
 }
+/* Links com a classe botao podem ter a mesma aparência das ações do formulário. */
 button,
 .botao {
   background: var(--claro);
@@ -96,10 +103,12 @@ button,
     background 0.16s,
     box-shadow 0.16s;
 }
+/* Uma ação desativada precisa parecer indisponível antes mesmo do clique. */
 button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
+/* O contorno mostra qual controle receberá a próxima ação do teclado. */
 :focus-visible {
   outline: 3px solid #0b88bd;
   outline-offset: 3px;
@@ -108,6 +117,7 @@ button:hover:not(:disabled),
 .botao:hover {
   background: #dceaff;
 }
+/* A ação principal usa as cores de destaque compartilhadas. */
 .primario {
   background: var(--azul);
   color: white;
@@ -117,6 +127,7 @@ button:hover:not(:disabled),
 .botao.primario:hover {
   background: #034fb9;
 }
+/* Um botão de ligação executa uma ação, mas tem a aparência discreta de um link. */
 button.ligacao {
   background: transparent;
   padding: 5px 0;
@@ -128,6 +139,7 @@ button.ligacao:hover:not(:disabled) {
   text-decoration: underline;
 }
 js-icone,
+/* Padronizar a dimensão do SVG mantém o texto alinhado aos ícones. */
 js-icone svg {
   display: inline-block;
   width: 20px;
@@ -135,6 +147,7 @@ js-icone svg {
   flex-shrink: 0;
   vertical-align: middle;
 }
+/* A etiqueta agrupa a descrição e o controle que ela identifica. */
 label {
   display: grid;
   gap: 7px;
@@ -143,6 +156,7 @@ label {
   min-width: 0;
   margin: 14px 0;
 }
+/* As caixas de seleção recebem regras próprias, por isso ficam fora deste grupo. */
 input:not([type='checkbox']),
 select {
   background: var(--papel);
@@ -162,6 +176,7 @@ input[type='checkbox'] {
   flex: none;
   margin: 0;
 }
+/* A etiqueta inteira funciona como área de seleção da opção. */
 .opcao {
   display: flex;
   align-items: center;
@@ -172,11 +187,13 @@ input[type='checkbox'] {
   padding: 11px;
   cursor: pointer;
 }
+/* O seletor :has verifica se existe um campo marcado dentro da opção. */
 .opcao:has(:checked) {
   color: #074dae;
   border-color: #9dc4f8;
   background: #f0f6ff;
 }
+/* O título de details pode ser acionado para mostrar ou esconder o conteúdo. */
 summary {
   color: var(--azul);
   font-weight: 600;
@@ -187,6 +204,7 @@ summary {
 details {
   margin: 10px 0;
 }
+/* Respeitamos a preferência de quem pediu menos movimento no sistema operacional. */
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

@@ -1,5 +1,7 @@
+<!-- A página passa uma vaga ao cartão. @let dá um nome curto ao valor lido de vaga(). -->
 @let vagaAtual = vaga();
 <article class="cartao vaga">
+  <!-- O título e a empresa identificam a oportunidade antes dos detalhes. -->
   <div class="identidade">
     <b class="avatar">{{ vagaAtual.empresa.charAt(0) }}</b>
     <div>
@@ -8,10 +10,12 @@
       <p class="local">{{ vagaAtual.localidade || 'Localidade não informada' }}</p>
     </div>
   </div>
+  <!-- Cada selo tem sua própria condição. Uma vaga pode exibir vários ao mesmo tempo. -->
   <div class="etiquetas">
     @if (vagaAtual.encerrada_em) {
       <span class="selo atencao">Ausente nas últimas consultas</span>
     }
+    <!-- A ausência de uma data de visualização faz aparecer o selo de novidade. -->
     @if (!vagaAtual.visualizada_em) {
       <span class="selo verde">Nova</span>
     }
@@ -27,16 +31,19 @@
     @if (vagaAtual.noturna) {
       <span class="selo">Noturna</span>
     }
+    <!-- Os marcadores vêm da análise do anúncio e indicam os públicos mencionados. -->
     @if (vagaAtual.marcadores.includes('pcd')) {
       <span class="selo">Afirmativa para PcD</span>
     }
     @if (vagaAtual.marcadores.includes('mulheres')) {
       <span class="selo">Afirmativa para mulheres</span>
     }
+    <!-- A contagem de repetições ajuda a reconhecer o mesmo anúncio em outras fontes. -->
     @if (vagaAtual.repeticoes) {
       <span class="selo">Mesmo link em outros registros · {{ vagaAtual.repeticoes }}</span>
     }
   </div>
+  <!-- Para vagas fora da lista de elegíveis, mostramos a justificativa da classificação. -->
   @if (vagaAtual.classificacao !== 'elegivel') {
     <p class="motivo">{{ vagaAtual.motivo }}</p>
   }
@@ -49,6 +56,7 @@
     }
     Encontrada em {{ data(vagaAtual.primeira_deteccao) }}</small
   >
+  <!-- O elemento details deixa o usuário expandir as informações sem abrir outra página. -->
   <details>
     <summary>Detalhes da vaga</summary>
     <p>{{ rotulo(vagaAtual.classificacao) }} · {{ vagaAtual.motivo }}</p>
@@ -61,6 +69,7 @@
       }}</small
     >
   </details>
+  <!-- O link leva ao portal da empresa. O clique também registra a leitura no JobSignal. -->
   <div class="acoes">
     <a
       class="botao primario"
@@ -70,6 +79,7 @@
       (click)="sessao.visualizar(vagaAtual)"
       >Abrir anúncio <js-icone nome="abrir"
     /></a>
+    <!-- O histórico oferece restauração. Na lista ativa, as ações mudam o acompanhamento da vaga. -->
     @if (vagaAtual.arquivada_em) {
       <button (click)="sessao.acompanhar(vagaAtual, 'novo')" [disabled]="sessao.ocupado()">
         Restaurar vaga

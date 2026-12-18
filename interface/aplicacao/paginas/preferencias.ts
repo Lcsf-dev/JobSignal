@@ -6,6 +6,7 @@ import { Sessao } from '../servicos/sessao';
 import { tipos, estados, modalidades } from '../modelos/dados';
 import { rotulo } from '../utilitarios/formatacao';
 
+// O formulário é ligado ao componente pelo FormsModule do Angular.
 @Component({
   selector: 'js-preferencias',
   imports: [FormsModule],
@@ -17,13 +18,17 @@ export class Preferencias {
   tipos = tipos;
   estados = estados;
   modalidades = modalidades;
+  // A senha fica separada do objeto de preferências enviado pelo formulário principal.
   senha = '';
   mostrarSenha = false;
   // O formulário recebe uma cópia. Atualizar o painel não apaga o rascunho.
+  // Ao voltar de outra aba, recuperamos o que a pessoa já tinha preenchido.
   configuracao = this.sessao.rascunho ?? this.copiar();
+  // Guardamos na sessão a referência ao rascunho que o formulário está editando.
   constructor() {
     this.sessao.rascunho = this.configuracao;
   }
+  // A cópia independente evita alterar os dados salvos. Dois sinais de exclamação convertem valores em booleanos.
   copiar() {
     const original = structuredClone(this.sessao.estado()!.configuracao);
     return {
@@ -34,14 +39,17 @@ export class Preferencias {
       incluir_mulheres: !!original.incluir_mulheres,
     };
   }
+  // Comparamos os dados do formulário com a configuração salva para destacar mudanças pendentes.
   alterada() {
     return JSON.stringify(this.configuracao) !== JSON.stringify(this.copiar());
   }
+  // Se a opção já está na lista, o clique a remove. Caso contrário, o clique a inclui.
   alternar<T extends string>(lista: T[], valor: T) {
     const posicao = lista.indexOf(valor);
     if (posicao < 0) lista.push(valor);
     else lista.splice(posicao, 1);
   }
+  // Validamos as escolhas antes do envio e recarregamos os valores confirmados pela API.
   salvar() {
     return this.sessao.acao(async () => {
       if (!this.configuracao.tipos.length || !this.configuracao.perfil.modalidades.length)
@@ -57,6 +65,7 @@ export class Preferencias {
       );
     });
   }
+  // A senha de aplicativo segue por uma rota própria para o servidor proteger a credencial.
   salvarSenha() {
     return this.sessao.acao(async () => {
       await this.sessao.api.pedir('email/senha-app', 'PUT', { senha: this.senha });
@@ -66,6 +75,7 @@ export class Preferencias {
       this.sessao.aviso.set('Senha de aplicativo salva.');
     });
   }
+  // O servidor tenta enviar uma mensagem com as configurações salvas.
   testar() {
     return this.sessao.acao(async () => {
       const resposta = await this.sessao.api.pedir<{ mensagem: string }>('email/testar', 'POST');

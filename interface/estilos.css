@@ -1,3 +1,6 @@
+/* A ordem importa. Primeiro definimos as cores, os textos e os controles básicos. */
 @import './estilos/base.css';
+/* Em seguida vêm as peças reutilizadas, como cartões e botões de paginação. */
 @import './estilos/componentes.css';
+/* Por último, as regras de cada página podem ajustar o estilo compartilhado. */
 @import './estilos/paginas.css';

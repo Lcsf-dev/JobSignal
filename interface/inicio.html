@@ -1,14 +1,18 @@
 <!doctype html>
 <html lang="pt-BR">
+  <!-- O navegador lê estes dados antes de o Angular montar a primeira tela. -->
   <head>
     <meta charset="utf-8" />
     <title>JobSignal | Radar de vagas de TI</title>
+    <!-- A base indica de onde carregar arquivos com caminho relativo, como o ícone. -->
     <base href="/" />
+    <!-- Usar a largura real do aparelho permite que as regras de celular do CSS funcionem. -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0865e7" />
     <link rel="icon" type="image/svg+xml" href="icone.svg" />
   </head>
   <body>
+    <!-- principal.ts inicia o Angular, que coloca o componente Aplicacao dentro desta tag. -->
     <js-aplicacao></js-aplicacao>
   </body>
 </html>

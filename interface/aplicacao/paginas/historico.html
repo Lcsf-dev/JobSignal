@@ -1,3 +1,4 @@
+<!-- Cada execução representa uma busca, que pode consultar vários sites. -->
 <div class="titulo">
   <div>
     <div class="legenda">Atividade</div>
@@ -5,11 +6,14 @@
     <p>Confira cada consulta e o envio dos avisos.</p>
   </div>
 </div>
+<!-- A data filtra as execuções. Limpar apaga os filtros e volta à primeira página. -->
 <form class="acoes" (ngSubmit)="lista.aplicar()">
   <label>Data da busca<input type="date" name="data" [(ngModel)]="lista.filtros['data']" /></label
   ><button>Filtrar</button><button type="button" (click)="lista.aplicar(true)">Limpar</button>
 </form>
+<!-- O identificador de cada execução permite atualizar o cartão correto. -->
 @for (registro of lista.itens(); track registro.id) {
+  <!-- Se esta busca continua em andamento, preferimos os dados mais recentes da sessão. -->
   @let busca =
     sessao.estado()?.execucaoAtiva?.id === registro.id ? sessao.estado()!.execucaoAtiva! : registro;
   <article class="cartao">
@@ -29,11 +33,13 @@
       E-mail · {{ rotulo(busca.email_estado) }} · {{ busca.email_total_vagas }} vagas
       {{ busca.email_erro }}
     </p>
+    <!-- Só há tarefas por site para detalhar quando a busca tem fontes. -->
     @if (busca.total_fontes) {
       <button (click)="alternar(busca.id)" [attr.aria-expanded]="aberta() === busca.id">
         {{ aberta() === busca.id ? 'Ocultar' : 'Ver' }} detalhes dos sites
       </button>
     }
+    <!-- O identificador em aberta() determina qual cartão exibe as tarefas carregadas. -->
     @if (aberta() === busca.id) {
       @for (tarefa of tarefas(); track tarefa.id) {
         <div class="tarefa">
@@ -45,6 +51,7 @@
             >{{ tarefa.vagas_lidas }} vagas · {{ tarefa.vagas_novas }} novas · Tentativas
             {{ tarefa.tentativas }}</small
           >
+          <!-- O erro pertence a esta tarefa. As demais fontes podem ter concluído normalmente. -->
           @if (tarefa.erro) {
             <p class="perigo">{{ tarefa.erro }}</p>
           }
@@ -59,4 +66,5 @@
     {{ lista.carregando() ? 'Carregando buscas…' : lista.erro() || 'Nenhuma busca nesta seleção.' }}
   </p>
 }
+<!-- A paginação controla a lista de buscas, mantendo as tarefas dentro de cada busca. -->
 <js-paginacao [lista]="lista" />

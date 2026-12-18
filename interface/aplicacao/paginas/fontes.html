@@ -1,3 +1,4 @@
+<!-- A lista guarda os filtros de pesquisa separados dos campos de cadastro. -->
 @let filtros = lista.filtros;
 <div class="titulo">
   <div>
@@ -10,11 +11,13 @@
   </div>
 </div>
 <div class="sites">
+  <!-- O mesmo formulário cadastra e edita. O identificador em edicao define qual operação salvar. -->
   <form class="cartao" (ngSubmit)="salvar()">
     <h2>{{ edicao ? 'Editar site' : 'Adicionar site' }}</h2>
     <label
       >Empresa ou plataforma<input name="nome" [(ngModel)]="nome" required maxlength="100"
     /></label>
+    <!-- Ao sair do campo de endereço, a página verifica se há uma integração para o site. -->
     <label
       >Página de vagas<input
         name="url"
@@ -37,17 +40,20 @@
     <button class="primario" [disabled]="sessao.ocupado() || !nome.trim() || !url.trim()">
       {{ edicao ? 'Salvar alterações' : 'Cadastrar site' }}
     </button>
+    <!-- Cancelar a edição permite voltar ao cadastro sem gravar as mudanças. -->
     @if (edicao) {
       <button type="button" (click)="editar()">Cancelar</button>
     }
   </form>
   <div>
+    <!-- Este segundo formulário consulta os sites já salvos com os filtros escolhidos. -->
     <form class="cartao" (ngSubmit)="lista.aplicar()">
       <div class="campos">
         <label>Site<input name="pesquisa" type="search" [(ngModel)]="filtros['nome']" /></label>
         <label
           >Plataforma<select name="plataforma" [(ngModel)]="filtros['plataforma']">
             <option [ngValue]="undefined">Todas</option>
+            <!-- A sessão fornece as plataformas disponíveis para montar as opções do filtro. -->
             @for (p of sessao.estado()?.plataformas; track p) {
               <option [value]="p">{{ rotulo(p) }}</option>
             }
@@ -69,6 +75,7 @@
         ><button type="button" (click)="lista.aplicar(true)">Limpar</button>
       </div>
     </form>
+    <!-- Cada site recebe um cartão. O identificador mantém a ligação entre a fonte e seus botões. -->
     @for (fonte of lista.itens(); track fonte.id) {
       <article class="cartao">
         <div class="linha">
@@ -88,6 +95,7 @@
           >{{ rotulo(fonte.plataforma) }} · {{ fonte.total_vagas }} vagas lidas · Último sucesso em
           {{ data(fonte.ultima_consulta) }}</small
         >
+        <!-- Quando a coleta falha, o detalhe ajuda a investigar o erro daquela fonte. -->
         @if (fonte.ultimo_erro) {
           <p class="motivo">A consulta falhou. Confira o endereço e tente novamente mais tarde.</p>
           <details>
@@ -96,6 +104,7 @@
           </details>
         }
         <div class="acoes">
+          <!-- As opções mudam conforme o site esteja excluído, ativo ou pausado. -->
           @if (fonte.estado === 'excluida') {
             <button
               (click)="
@@ -108,6 +117,7 @@
             </button>
           } @else {
             <button (click)="editar(fonte)">Editar</button>
+            <!-- Uma integração pendente ainda não consegue coletar vagas. -->
             @if (fonte.plataforma !== 'pendente') {
               <button
                 (click)="
@@ -116,6 +126,7 @@
               >
                 {{ fonte.ativa ? 'Pausar' : 'Ativar' }}
               </button>
+              <!-- Passar o identificador para buscar limita a consulta a este site. -->
               @if (fonte.ativa) {
                 <button
                   (click)="sessao.buscar(fonte.id)"
@@ -136,6 +147,7 @@
         }}
       </p>
     }
+    <!-- O componente de paginação usa a mesma lista e mantém os filtros ao mudar de página. -->
     <js-paginacao [lista]="lista" />
   </div>
 </div>

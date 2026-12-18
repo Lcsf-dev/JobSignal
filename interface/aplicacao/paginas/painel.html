@@ -1,3 +1,4 @@
+<!-- Quando a API responde, a sessão guarda o resumo. O nome estado vale dentro deste bloco. -->
 @if (sessao.estado(); as estado) {
   <div class="titulo">
     <div>
@@ -22,6 +23,7 @@
       <js-icone nome="busca" />{{ estado.execucaoAtiva ? 'Buscando…' : 'Buscar agora' }}
     </button>
   </div>
+  <!-- Os números vêm do resumo do servidor. A lista de vagas recentes mostra apenas uma parte dele. -->
   <section class="metricas" aria-label="Resumo">
     <button (click)="sessao.navegar('fontes', { situacao: 'ativa' })">
       <js-icone nome="fontes" />Sites ativos<strong>{{ estado.fontesAtivas }}</strong
@@ -40,6 +42,7 @@
       ><small>Ver histórico</small>
     </button>
   </section>
+  <!-- Os dois cartões permitem comparar o próximo horário com a busca atual ou anterior. -->
   <div class="dupla">
     <section class="cartao proxima">
       <div class="legenda">Próxima busca automática</div>
@@ -52,6 +55,7 @@
         Ajustar horários <js-icone nome="seta" />
       </button>
     </section>
+    <!-- A busca em andamento tem prioridade. Ao terminar, o painel passa a mostrar a última execução. -->
     <section class="cartao">
       <div class="linha">
         <h2>Última busca</h2>
@@ -84,6 +88,7 @@
       </button>
     </section>
   </div>
+  <!-- Só reservamos espaço para avisos se houver alguma situação que precise de atenção. -->
   @if (
     !estado.fontesAtivas ||
     estado.fontesComErro ||
@@ -91,6 +96,7 @@
     estado.fontesSemIntegracao
   ) {
     <div class="avisos">
+      <!-- Cada condição é independente. Assim, o painel pode orientar sobre vários problemas juntos. -->
       @if (!estado.fontesAtivas) {
         <button (click)="sessao.navegar('fontes', {})">Configurar sites</button>
       }
@@ -111,6 +117,7 @@
       }
     </div>
   }
+  <!-- A página consulta uma lista curta de vagas e oferece acesso à listagem completa. -->
   <section class="cartao">
     <div class="linha">
       <h2>Vagas recentes</h2>
@@ -118,6 +125,7 @@
         Ver todas <js-icone nome="seta" />
       </button>
     </div>
+    <!-- Cada link abre o anúncio original e avisa a sessão para registrar a visualização. -->
     @for (vagaAtual of recentes.itens(); track vagaAtual.id) {
       <a
         class="previa"
@@ -133,6 +141,7 @@
             {{ data(vagaAtual.primeira_deteccao) }}</small
           >
         </div>
+        <!-- Sem data de leitura, a vaga ainda aparece como nova. -->
         @if (!vagaAtual.visualizada_em) {
           <span class="selo verde">Nova</span>
         }

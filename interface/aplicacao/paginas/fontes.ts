@@ -8,6 +8,7 @@ import { Paginacao } from '../componentes/paginacao';
 import { type Fonte } from '../modelos/dados';
 import { data, rotulo } from '../utilitarios/formatacao';
 
+// O componente conecta o formulário de sites ao modelo de dados e à paginação.
 @Component({
   selector: 'js-fontes',
   imports: [FormsModule, Paginacao],
@@ -17,11 +18,13 @@ export class Fontes {
   sessao = inject(Sessao);
   rotulo = rotulo;
   data = data;
+  // A rota fontes fornece os cartões. Os campos abaixo pertencem à edição de um site.
   lista = new Listagem<Fonte>('fontes');
   nome = '';
   url = '';
   edicao?: number;
   plataforma = signal('');
+  // Sem uma fonte, o formulário volta ao modo de cadastro. Com ela, preenchemos a edição.
   editar(fonte?: Fonte) {
     this.nome = fonte?.nome ?? '';
     this.url = fonte?.url ?? '';
@@ -29,6 +32,7 @@ export class Fontes {
     this.plataforma.set(fonte?.plataforma ?? '');
     window.scrollTo({ top: 0 });
   }
+  // Perguntamos ao servidor qual integração reconhece a URL antes de salvar o cadastro.
   async identificar() {
     const url = this.url.trim();
     this.plataforma.set('');
@@ -37,11 +41,13 @@ export class Fontes {
       const origem = await this.sessao.api.pedir<{ plataforma: string }>('identificar', 'POST', {
         url,
       });
+      // Se a pessoa já digitou outro endereço, a resposta antiga perdeu a validade.
       if (this.url.trim() === url) this.plataforma.set(origem.plataforma);
     } catch (erro) {
       this.sessao.falha(erro);
     }
   }
+  // POST cria ou reativa um cadastro. PATCH modifica o site selecionado.
   salvar() {
     const editar = this.edicao !== undefined;
     return this.alterar(
@@ -51,6 +57,7 @@ export class Fontes {
       { nome: this.nome.trim(), url: this.url.trim() },
     );
   }
+  // Pedimos confirmação antes de marcar o site como removido no servidor.
   excluir(fonte: Fonte) {
     if (
       confirm(
@@ -59,6 +66,7 @@ export class Fontes {
     )
       void this.alterar('Site removido.', fonte.id, 'DELETE');
   }
+  // Todas as alterações passam pelo mesmo tratamento de erros e atualização da lista.
   alterar(mensagem: string, id: number | undefined, metodo: string, dados?: unknown) {
     return this.sessao.acao(async () => {
       await this.sessao.api.pedir(id ? 'fontes/' + id : 'fontes', metodo, dados);

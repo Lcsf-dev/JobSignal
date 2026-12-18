@@ -3,14 +3,17 @@ import { Comunicacao } from '../nucleo/comunicacao';
 import { abas, type Aba, type Estado, type Vaga, type Configuracao } from '../modelos/dados';
 
 // Coordena a sessão. Cada página carrega sua lista apenas quando fica visível.
+// O Angular cria uma sessão compartilhada por toda a aplicação.
 @Injectable({ providedIn: 'root' })
 export class Sessao {
   readonly api = new Comunicacao();
+  // Cada sinal representa um dado observado pela interface. set substitui o valor e update o calcula a partir do anterior.
   readonly estado = signal<Estado | null>(null);
   readonly aba = signal<Aba>('painel');
   readonly ocupado = signal(false);
   readonly erro = signal('');
   readonly aviso = signal('');
+  // Aumentar a revisão avisa às listagens que os dados do servidor mudaram.
   readonly revisao = signal(0);
   readonly restaurando = signal(false);
   readonly desfazer = signal<Vaga | null>(null);
@@ -18,9 +21,11 @@ export class Sessao {
   readonly menu = Object.keys(abas) as Aba[];
   filtros: Partial<Record<Aba, Record<string, string>>> = {};
   rascunho?: Configuracao;
+  // A versão diferencia acessos sucessivos. A leitura diferencia pedidos dentro do mesmo acesso.
   private versao = 0;
   private temporizador?: ReturnType<typeof setTimeout>;
   private leitura = 0;
+  // Ao recarregar esta aba, tentamos recuperar e validar a chave que ficou no navegador.
   constructor() {
     const chave = sessionStorage.getItem('jobsignal_token');
     if (chave) {
@@ -28,6 +33,7 @@ export class Sessao {
       void this.entrar(chave);
     }
   }
+  // Só guardamos a chave se o servidor aceitar a consulta inicial ao resumo.
   async entrar(chave: string) {
     if (!chave.trim() || this.ocupado()) return;
     this.api.iniciar(chave.trim());
@@ -37,6 +43,7 @@ export class Sessao {
     });
     this.restaurando.set(false);
   }
+  // Invalidamos respostas antigas, interrompemos as atualizações e limpamos os dados do acesso.
   sair() {
     this.versao++;
     this.leitura++;
@@ -50,11 +57,13 @@ export class Sessao {
     this.rascunho = undefined;
     this.limpar();
   }
+  // Uma nova ação começa sem mensagens ou opções de desfazer da ação anterior.
   limpar() {
     this.erro.set('');
     this.aviso.set('');
     this.desfazer.set(null);
   }
+  // Cancelamentos são esperados ao sair. Uma resposta 401 indica que o acesso precisa ser renovado.
   falha(erro: unknown) {
     if (erro instanceof DOMException && erro.name === 'AbortError') return;
     if (erro instanceof Error && 'status' in erro && erro.status === 401) this.sair();
@@ -67,6 +76,7 @@ export class Sessao {
           : 'Ocorreu uma falha na conexão.',
     );
   }
+  // As ações compartilham um bloqueio contra cliques repetidos e o mesmo tratamento de falhas.
   async acao(executar: () => Promise<void>) {
     if (this.ocupado()) return;
     const atual = this.versao;
@@ -77,9 +87,11 @@ export class Sessao {
     } catch (erro) {
       if (atual === this.versao) this.falha(erro);
     } finally {
+      // O bloco finally libera o próximo clique mesmo em caso de erro, se a sessão continuar a mesma.
       if (atual === this.versao) this.ocupado.set(false);
     }
   }
+  // A navegação conserva filtros por aba e devolve o foco ao início do conteúdo.
   navegar(aba: Aba, filtros?: Record<string, string>) {
     this.limpar();
     if (filtros) this.filtros[aba] = filtros;
@@ -90,6 +102,7 @@ export class Sessao {
   }
   // Acompanhar apenas o resumo diminui o número de chamadas durante uma busca.
   async resumo() {
+    // Numeramos as consultas para ignorar respostas antigas que cheguem fora de ordem.
     const leitura = ++this.leitura;
     const anterior = this.estado()?.execucaoAtiva;
     const ultima = this.estado()?.ultimaExecucao?.id;
@@ -105,6 +118,7 @@ export class Sessao {
     }
     this.programar();
   }
+  // Antes de agendar a próxima leitura, descartamos o temporizador anterior.
   private programar() {
     clearTimeout(this.temporizador);
     if (!this.estado()) return;
@@ -121,15 +135,18 @@ export class Sessao {
           this.programar();
         }
       },
+      // Consultamos a cada quatro segundos durante a busca e a cada minuto em repouso.
       this.estado()?.execucaoAtiva ? 4000 : 60000,
     );
   }
+  // A atualização manual pede outro resumo e avisa às listas para repetir suas consultas.
   atualizar() {
     return this.acao(async () => {
       await this.resumo();
       this.revisao.update((n) => n + 1);
     });
   }
+  // Com um identificador consultamos apenas um site. Sem ele, pedimos todas as fontes ativas.
   buscar(fonte?: number) {
     return this.acao(async () => {
       await this.api.pedir('executar' + (fonte ? '?fonte=' + fonte : ''), 'POST');
@@ -138,6 +155,7 @@ export class Sessao {
       this.aviso.set('Busca solicitada. Confira o progresso no painel.');
     });
   }
+  // Registramos a leitura do anúncio separadamente do interesse ou da candidatura.
   async visualizar(vaga: Vaga) {
     if (vaga.visualizada_em) return;
     try {
@@ -148,6 +166,7 @@ export class Sessao {
       this.falha(erro);
     }
   }
+  // A escolha segue para a API. Depois, a interface atualiza os indicadores e a lista de vagas.
   acompanhar(vaga: Vaga, acompanhamento: string) {
     return this.acao(async () => {
       await this.api.pedir('vagas/' + vaga.id, 'PATCH', { acompanhamento });

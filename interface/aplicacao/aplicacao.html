@@ -1,12 +1,15 @@
+<!-- A sessão escolhe entre três telas. Primeiro, tenta recuperar o acesso salvo nesta aba. -->
 @if (sessao.restaurando()) {
   <main class="central" role="status">Abrindo seu painel…</main>
 } @else if (!sessao.estado()) {
+  <!-- Sem uma sessão válida, o visitante vê apenas o formulário de acesso. -->
   <main class="acesso">
     <section>
       <img src="/logotipo.webp" alt="JobSignal" width="218" />
       <div class="legenda">Seu radar de oportunidades</div>
       <h1>Encontre sua próxima oportunidade<span>.</span></h1>
       <p>Reúna vagas de tecnologia, acompanhe candidaturas e receba avisos com o seu perfil.</p>
+      <!-- A referência #chave dá acesso ao campo. O envio chama entrar sem recarregar a página. -->
       <form (submit)="$event.preventDefault(); sessao.entrar(chave.value)">
         <label
           >Chave pessoal de acesso<input
@@ -20,22 +23,26 @@
           {{ sessao.ocupado() ? 'Entrando…' : 'Acessar painel' }} <js-icone nome="seta" />
         </button>
       </form>
+      <!-- O sinal erro() muda quando a validação falha e o Angular atualiza este aviso. -->
       @if (sessao.erro()) {
         <p role="alert" class="perigo">{{ sessao.erro() }}</p>
       }
       <small>A chave fica somente nesta sessão do navegador.</small>
     </section>
+    <!-- O radar é decorativo. O leitor de tela pode ignorá-lo. -->
     <div class="arte" aria-hidden="true">
       <div class="radar"><i></i></div>
     </div>
   </main>
 } @else {
+  <!-- Em telas pequenas, o sinal mais() controla a abertura do menu lateral. Esc fecha o menu. -->
   <aside [class.aberta]="mais()" (keydown.escape)="mais.set(false)">
     <img src="/logotipo.webp" alt="JobSignal" width="168" />
     <button class="movel fechar" aria-label="Fechar menu" (click)="mais.set(false)">
       <js-icone nome="fechar" />
     </button>
     <nav aria-label="Navegação principal">
+      <!-- O laço cria um botão por aba. track permite ao Angular reaproveitar cada item. -->
       @for (item of sessao.menu; track item) {
         @if (item === 'painel' || item === 'historico_vagas') {
           <small class="legenda">{{ item === 'painel' ? 'Meu espaço' : 'Acompanhamento' }}</small>
@@ -47,10 +54,12 @@
     </nav>
     <button class="sair" (click)="sair()"><js-icone nome="sair" />Sair da sessão</button>
   </aside>
+  <!-- Ao clicar fora do menu sobreposto, o usuário volta ao conteúdo. -->
   @if (mais()) {
     <button class="fundo movel" aria-label="Fechar navegação" (click)="mais.set(false)"></button>
   }
   <div class="corpo">
+    <!-- O cabeçalho permanece visível ao trocar de página e acompanha o estado da busca. -->
     <header>
       <img class="movel" src="/logotipo.webp" alt="JobSignal" width="137" /><span class="caminho"
         >JobSignal　/　<strong>{{ sessao.abas[sessao.aba()] }}</strong></span
@@ -68,6 +77,7 @@
       </button>
     </header>
     <main id="conteudo" tabindex="-1">
+      <!-- A sessão reúne avisos e erros das ações de todas as páginas. -->
       @if (sessao.erro() || sessao.aviso()) {
         <div
           class="mensagem"
@@ -75,6 +85,7 @@
           [attr.role]="sessao.erro() ? 'alert' : 'status'"
         >
           {{ sessao.erro() || sessao.aviso() }}
+          <!-- Enquanto a sessão guardar a última vaga alterada, é possível desfazer a ação. -->
           @if (sessao.desfazer(); as vaga) {
             <button (click)="sessao.acompanhar(vaga, vaga.acompanhamento)">Desfazer</button>
           }
@@ -83,6 +94,7 @@
           </button>
         </div>
       }
+      <!-- A aba ativa decide qual componente aparece aqui. As listas de vagas usam o mesmo componente. -->
       @switch (sessao.aba()) {
         @case ('painel') {
           <js-painel />
@@ -101,6 +113,7 @@
         }
       }
     </main>
+    <!-- O rodapé fica fora da seleção de páginas para ser compartilhado entre as abas. -->
     <footer>
       Desenvolvido por Lucas Fernandes ·
       <a
@@ -111,6 +124,7 @@
       >
     </footer>
   </div>
+  <!-- No celular, a barra inferior dá acesso às ações principais e o botão Mais abre o menu. -->
   <nav class="inferior movel" aria-label="Navegação móvel">
     @for (item of principais; track item) {
       <button (click)="navegar(item)" [attr.aria-current]="sessao.aba() === item ? 'page' : null">

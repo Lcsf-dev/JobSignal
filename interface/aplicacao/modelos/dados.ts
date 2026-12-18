@@ -1,4 +1,5 @@
 // Mesmos nomes de campos recebidos do servidor.
+// Estes nomes internos são as opções válidas para a navegação.
 export type Aba =
   | 'painel'
   | 'fontes'
@@ -8,9 +9,11 @@ export type Aba =
   | 'historico_vagas'
   | 'historico'
   | 'ajustes';
+// Um nível precisa corresponder a um dos códigos aceitos pelo servidor.
 export type Tipo =
   'estagio' | 'trainee' | 'junior' | 'analista_junior' | 'pleno' | 'senior' | 'lider_tecnico';
 
+// Estes campos ligam o formulário de preferências à configuração devolvida pela API.
 export interface Configuracao {
   perfil: { modalidades: string[]; noturnas: boolean; estados: string[] };
   horario_manha: string;
@@ -23,6 +26,7 @@ export interface Configuracao {
   email_destinatario: string;
   email_ativo: boolean | number;
 }
+// Uma execução resume o andamento de uma busca que pode consultar várias fontes.
 export interface Execucao {
   novas: number;
   id: number;
@@ -37,6 +41,7 @@ export interface Execucao {
   email_erro?: string | null;
   email_total_vagas?: number;
 }
+// Uma tarefa pertence a uma única fonte e pode falhar sem interromper as demais.
 export interface TarefaExecucao {
   id: number;
   fonte: string;
@@ -46,6 +51,7 @@ export interface TarefaExecucao {
   vagas_novas: number;
   erro: string | null;
 }
+// O resumo traz os dados usados por mais de uma tela. As listas completas chegam à parte.
 export interface Estado {
   execucaoAtiva: Execucao | null;
   plataformas: string[];
@@ -65,6 +71,7 @@ export interface Estado {
   vagasPendentes: number;
   ultimaExecucao: Execucao | null;
 }
+// Uma fonte representa o site configurado e a situação da última consulta.
 export interface Fonte {
   id: number;
   nome: string;
@@ -76,6 +83,7 @@ export interface Fonte {
   ultimo_erro: string | null;
   total_vagas: number;
 }
+// O cartão usa estes campos para apresentar a vaga e recuperar seu acompanhamento.
 export interface Vaga {
   noturna: number | null;
   estados: string;
@@ -100,6 +108,7 @@ export interface Vaga {
   notificada_em: string | null;
   fonte_nome: string;
 }
+// A chave é usada pelo programa e o valor é o texto visível no menu.
 export const abas: Record<Aba, string> = {
   painel: 'Painel',
   vagas: 'Vagas',
@@ -110,6 +119,7 @@ export const abas: Record<Aba, string> = {
   historico: 'Histórico de buscas',
   ajustes: 'Configurações',
 };
+// O formulário e os filtros usam as mesmas opções de nível.
 export const tipos: Tipo[] = [
   'estagio',
   'trainee',
@@ -119,6 +129,8 @@ export const tipos: Tipo[] = [
   'senior',
   'lider_tecnico',
 ];
+// As siglas evitam grafias diferentes para o mesmo estado.
 export const estados =
   'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+// As modalidades aparecem tanto no perfil quanto na pesquisa de vagas.
 export const modalidades = ['remoto', 'hibrido', 'presencial'];

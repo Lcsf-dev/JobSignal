@@ -1,3 +1,4 @@
+<!-- A variável filtros aponta para os campos da listagem. O envio do formulário aplica esses valores. -->
 @let filtros = lista.filtros;
 <div class="titulo">
   <div>
@@ -19,6 +20,7 @@
   </div>
   <button (click)="sessao.navegar('ajustes')"><js-icone nome="ajustes" />Editar perfil</button>
 </div>
+<!-- As abas trocam o conjunto de vagas consultado e reaproveitam os mesmos cartões. -->
 <nav class="abas" aria-label="Listas de vagas">
   <button (click)="sessao.navegar('vagas')" [class.ativo]="sessao.aba() === 'vagas'">
     Elegíveis</button
@@ -33,10 +35,12 @@
     Histórico
   </button>
 </nav>
+<!-- A referência #painelFiltros permite recolher os filtros em telas pequenas depois da pesquisa. -->
 <details class="cartao filtros" #painelFiltros [open]="ampla">
   <summary>
     Filtrar vagas {{ lista.quantidade() ? '· ' + lista.quantidade() + ' em uso' : '' }}
   </summary>
+  <!-- ngSubmit inicia a consulta. Os campos com ngModel mantêm os valores digitados na lista. -->
   <form (ngSubmit)="lista.aplicar(); painelFiltros.open = ampla">
     <div class="campos">
       <label
@@ -53,6 +57,7 @@
           placeholder="Nome da empresa"
           [(ngModel)]="filtros['empresa']"
       /></label>
+      <!-- Os níveis vêm da mesma lista de opções usada nas preferências de busca. -->
       <label
         >Nível<select name="tipo" [(ngModel)]="filtros['tipo']">
           <option [ngValue]="undefined">Todos</option>
@@ -61,6 +66,7 @@
           }
         </select></label
       >
+      <!-- A modalidade restringe a pesquisa atual sem mudar o perfil de monitoramento. -->
       <label
         >Modalidade<select
           name="modalidade"
@@ -73,6 +79,7 @@
           }
         </select></label
       >
+      <!-- A UF ajuda a localizar anúncios que dependem de presença física. -->
       <label
         >Estado<select
           name="uf"
@@ -94,9 +101,11 @@
         />Somente noturnas</label
       >
     </div>
+    <!-- Os filtros menos usados ficam recolhidos para deixar mais espaço para os resultados. -->
     <details>
       <summary>Mais filtros e ordenação</summary>
       <div class="campos">
+        <!-- As plataformas disponíveis vêm do estado carregado pela sessão. -->
         <label
           >Plataforma<select name="plataforma" [(ngModel)]="filtros['plataforma']">
             <option [ngValue]="undefined">Todas</option>
@@ -145,6 +154,7 @@
             (change)="filtros['novas'] = $any($event.target).checked ? '1' : ''"
           />Não visualizadas</label
         >
+        <!-- O histórico já reúne vagas arquivadas e por isso tem controles diferentes. -->
         @if (sessao.aba() !== 'historico_vagas') {
           <label class="opcao"
             ><input
@@ -156,6 +166,7 @@
         }
       </div>
     </details>
+    <!-- Filtrar usa os valores atuais. Limpar reinicia a consulta com os valores padrão. -->
     <div class="acoes">
       <button class="primario" [disabled]="lista.carregando()">
         <js-icone nome="busca" />Filtrar vagas</button
@@ -163,16 +174,20 @@
     </div>
   </form>
 </details>
+<!-- O indicador distingue uma requisição em andamento de uma pesquisa sem resultados. -->
 @if (lista.carregando()) {
   <p role="status">Consultando vagas…</p>
 }
+<!-- Cada item da resposta é enviado ao componente de cartão pelo campo vaga. -->
 @for (vaga of lista.itens(); track vaga.id) {
   <js-cartao [vaga]="vaga" />
 } @empty {
+  <!-- A mensagem de lista vazia só faz sentido depois de uma resposta sem erro. -->
   @if (!lista.carregando() && !lista.erro()) {
     <div class="cartao vazio">
       Nenhuma vaga nesta seleção. Confira os filtros ou aguarde a próxima busca.
     </div>
   }
 }
+<!-- A paginação pede outra página à mesma listagem e preserva os filtros. -->
 <js-paginacao [lista]="lista" />

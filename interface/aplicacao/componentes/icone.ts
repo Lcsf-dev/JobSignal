@@ -2,11 +2,14 @@ import { Component, input } from '@angular/core';
 // Desenhos vetoriais locais. O nome acessível pertence ao botão que os contém.
 @Component({
   selector: 'js-icone',
+  // O atributo d do caminho SVG recebe as instruções de desenho associadas ao nome escolhido.
   template:
     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="desenhos[nome()]"/></svg>',
 })
 export class Icone {
+  // A página informa o nome do ícone ao usar a tag js-icone.
   nome = input.required<string>();
+  // Cada chave corresponde a um desenho. As letras e coordenadas definem linhas e curvas.
   desenhos: Record<string, string> = {
     painel: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     vagas: 'M3 7h18v14H3z M8 7V4h8v3 M3 12q9 5 18 0 M12 13v3',
