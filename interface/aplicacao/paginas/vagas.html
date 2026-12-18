@@ -1,0 +1,178 @@
+@let filtros = lista.filtros;
+<div class="titulo">
+  <div>
+    <div class="legenda">Oportunidades</div>
+    <h1>
+      {{ sessao.aba() === 'vagas' ? 'Vagas elegíveis' : sessao.abas[sessao.aba()] }}<span>.</span>
+    </h1>
+    <p>
+      {{
+        sessao.aba() === 'historico_vagas'
+          ? 'Suas candidaturas e descartes manuais.'
+          : sessao.aba() === 'pendentes'
+            ? 'Faltam informações no anúncio. Confira os motivos antes de se candidatar.'
+            : sessao.aba() === 'descartadas'
+              ? 'Oportunidades fora do perfil na última análise.'
+              : 'Pesquise os resultados do seu perfil. Os filtros desta tela não alteram os alertas.'
+      }}
+    </p>
+  </div>
+  <button (click)="sessao.navegar('ajustes')"><js-icone nome="ajustes" />Editar perfil</button>
+</div>
+<nav class="abas" aria-label="Listas de vagas">
+  <button (click)="sessao.navegar('vagas')" [class.ativo]="sessao.aba() === 'vagas'">
+    Elegíveis</button
+  ><button (click)="sessao.navegar('pendentes')" [class.ativo]="sessao.aba() === 'pendentes'">
+    Pendentes</button
+  ><button (click)="sessao.navegar('descartadas')" [class.ativo]="sessao.aba() === 'descartadas'">
+    Descartadas</button
+  ><button
+    (click)="sessao.navegar('historico_vagas')"
+    [class.ativo]="sessao.aba() === 'historico_vagas'"
+  >
+    Histórico
+  </button>
+</nav>
+<details class="cartao filtros" #painelFiltros [open]="ampla">
+  <summary>
+    Filtrar vagas {{ lista.quantidade() ? '· ' + lista.quantidade() + ' em uso' : '' }}
+  </summary>
+  <form (ngSubmit)="lista.aplicar(); painelFiltros.open = ampla">
+    <div class="campos">
+      <label
+        >Cargo<input
+          type="search"
+          name="titulo"
+          placeholder="Ex. Desenvolvimento"
+          [(ngModel)]="filtros['titulo']"
+      /></label>
+      <label
+        >Empresa<input
+          type="search"
+          name="empresa"
+          placeholder="Nome da empresa"
+          [(ngModel)]="filtros['empresa']"
+      /></label>
+      <label
+        >Nível<select name="tipo" [(ngModel)]="filtros['tipo']">
+          <option [ngValue]="undefined">Todos</option>
+          @for (tipo of tipos; track tipo) {
+            <option [value]="tipo">{{ rotulo(tipo) }}</option>
+          }
+        </select></label
+      >
+      <label
+        >Modalidade<select
+          name="modalidade"
+          [(ngModel)]="filtros['modalidade']"
+          (ngModelChange)="$event === 'remoto' && (filtros['uf'] = '')"
+        >
+          <option [ngValue]="undefined">Todas</option>
+          @for (m of modalidades; track m) {
+            <option [value]="m">{{ rotulo(m) }}</option>
+          }
+        </select></label
+      >
+      <label
+        >Estado<select
+          name="uf"
+          [(ngModel)]="filtros['uf']"
+          [disabled]="filtros['modalidade'] === 'remoto'"
+        >
+          <option [ngValue]="undefined">Brasil</option>
+          @for (uf of estados; track uf) {
+            <option [value]="uf">{{ uf }}</option>
+          }
+        </select></label
+      >
+      <label class="opcao"
+        ><input
+          type="checkbox"
+          name="noturna"
+          [checked]="filtros['noturna'] === '1'"
+          (change)="filtros['noturna'] = $any($event.target).checked ? '1' : ''"
+        />Somente noturnas</label
+      >
+    </div>
+    <details>
+      <summary>Mais filtros e ordenação</summary>
+      <div class="campos">
+        <label
+          >Plataforma<select name="plataforma" [(ngModel)]="filtros['plataforma']">
+            <option [ngValue]="undefined">Todas</option>
+            @for (p of sessao.estado()?.plataformas; track p) {
+              <option [value]="p">{{ rotulo(p) }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Acompanhamento<select name="acompanhamento" [(ngModel)]="filtros['acompanhamento']">
+            <option [ngValue]="undefined">Todos</option>
+            @for (
+              a of sessao.aba() === 'historico_vagas'
+                ? ['candidatura', 'descartado']
+                : ['novo', 'interesse'];
+              track a
+            ) {
+              <option [value]="a">{{ rotulo(a) }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Vaga afirmativa<select name="afirmativa" [(ngModel)]="filtros['afirmativa']">
+            <option [ngValue]="undefined">Todas</option>
+            <option value="pcd">PcD</option>
+            <option value="mulheres">Mulheres</option>
+          </select></label
+        >
+        <label
+          >Publicada em<input type="date" name="publicacao" [(ngModel)]="filtros['publicacao']"
+        /></label>
+        <label
+          >Encontrada em<input type="date" name="deteccao" [(ngModel)]="filtros['deteccao']"
+        /></label>
+        <label
+          >Ordenar por<select name="ordem" [(ngModel)]="filtros['ordem']">
+            <option [ngValue]="undefined">Mais recentes</option>
+            <option value="publicacao">Publicação</option>
+            <option value="relevancia">Interesse e novidade</option>
+          </select></label
+        >
+        <label class="opcao"
+          ><input
+            type="checkbox"
+            [checked]="filtros['novas'] === '1'"
+            (change)="filtros['novas'] = $any($event.target).checked ? '1' : ''"
+          />Não visualizadas</label
+        >
+        @if (sessao.aba() !== 'historico_vagas') {
+          <label class="opcao"
+            ><input
+              type="checkbox"
+              [checked]="filtros['encerradas'] === '1'"
+              (change)="filtros['encerradas'] = $any($event.target).checked ? '1' : ''"
+            />Somente ausentes</label
+          >
+        }
+      </div>
+    </details>
+    <div class="acoes">
+      <button class="primario" [disabled]="lista.carregando()">
+        <js-icone nome="busca" />Filtrar vagas</button
+      ><button type="button" (click)="lista.aplicar(true)">Limpar filtros</button>
+    </div>
+  </form>
+</details>
+@if (lista.carregando()) {
+  <p role="status">Consultando vagas…</p>
+}
+@for (vaga of lista.itens(); track vaga.id) {
+  <js-cartao [vaga]="vaga" />
+} @empty {
+  @if (!lista.carregando() && !lista.erro()) {
+    <div class="cartao vazio">
+      Nenhuma vaga nesta seleção. Confira os filtros ou aguarde a próxima busca.
+    </div>
+  }
+}
+<js-paginacao [lista]="lista" />

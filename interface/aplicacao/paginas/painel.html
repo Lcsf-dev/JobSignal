@@ -1,0 +1,151 @@
+@if (sessao.estado(); as estado) {
+  <div class="titulo">
+    <div>
+      <div class="legenda">Visão geral</div>
+      <h1>
+        {{ estado.configuracao.pausado ? 'Monitoramento pausado' : 'Seu radar de vagas'
+        }}<span>.</span>
+      </h1>
+      <p>
+        {{
+          estado.novas === 1
+            ? '1 oportunidade ainda não visualizada'
+            : estado.novas + ' oportunidades ainda não visualizadas'
+        }}
+      </p>
+    </div>
+    <button
+      class="primario"
+      (click)="sessao.buscar()"
+      [disabled]="sessao.ocupado() || !!estado.execucaoAtiva || !estado.fontesAtivas"
+    >
+      <js-icone nome="busca" />{{ estado.execucaoAtiva ? 'Buscando…' : 'Buscar agora' }}
+    </button>
+  </div>
+  <section class="metricas" aria-label="Resumo">
+    <button (click)="sessao.navegar('fontes', { situacao: 'ativa' })">
+      <js-icone nome="fontes" />Sites ativos<strong>{{ estado.fontesAtivas }}</strong
+      ><small>de {{ estado.fontesCadastradas }} cadastrados</small>
+    </button>
+    <button (click)="sessao.navegar('vagas', {})">
+      <js-icone nome="vagas" />Vagas elegíveis<strong>{{ estado.vagasElegiveis }}</strong
+      ><small>{{ estado.novas }} por visualizar</small>
+    </button>
+    <button (click)="sessao.navegar('vagas', { acompanhamento: 'interesse' })">
+      <js-icone nome="interesse" />Tenho interesse<strong>{{ estado.interesses }}</strong
+      ><small>Vagas salvas</small>
+    </button>
+    <button (click)="sessao.navegar('historico_vagas', { acompanhamento: 'candidatura' })">
+      <js-icone nome="candidatura" />Candidaturas<strong>{{ estado.candidaturas }}</strong
+      ><small>Ver histórico</small>
+    </button>
+  </section>
+  <div class="dupla">
+    <section class="cartao proxima">
+      <div class="legenda">Próxima busca automática</div>
+      <h2>{{ previsao(estado.proximaBusca) }}</h2>
+      <p>
+        Horário de Brasília · {{ estado.configuracao.horario_manha }} e
+        {{ estado.configuracao.horario_noite }}
+      </p>
+      <button class="ligacao" (click)="sessao.navegar('ajustes')">
+        Ajustar horários <js-icone nome="seta" />
+      </button>
+    </section>
+    <section class="cartao">
+      <div class="linha">
+        <h2>Última busca</h2>
+        @if (estado.execucaoAtiva || estado.ultimaExecucao; as ultima) {
+          <span class="selo" [class.atencao]="ultima.erros">{{ rotulo(ultima.estado) }}</span>
+        }
+      </div>
+      @if (estado.execucaoAtiva || estado.ultimaExecucao; as busca) {
+        <p>
+          {{ data(busca.iniciada_em) }} · {{ busca.concluida_fontes }} de
+          {{ busca.total_fontes }} sites · {{ busca.erros }} falhas
+        </p>
+        <progress
+          aria-label="Sites processados"
+          [max]="busca.total_fontes || 1"
+          [value]="busca.concluida_fontes"
+        ></progress>
+        <small>E-mail · {{ rotulo(busca.email_estado) }} {{ busca.email_erro }}</small>
+      } @else {
+        <p>
+          {{
+            estado.fontesAtivas
+              ? 'Inicie a primeira busca para encontrar oportunidades.'
+              : 'Cadastre ou ative um site para começar.'
+          }}
+        </p>
+      }
+      <button class="ligacao" (click)="sessao.navegar('historico')">
+        Ver buscas <js-icone nome="seta" />
+      </button>
+    </section>
+  </div>
+  @if (
+    !estado.fontesAtivas ||
+    estado.fontesComErro ||
+    estado.vagasPendentes ||
+    estado.fontesSemIntegracao
+  ) {
+    <div class="avisos">
+      @if (!estado.fontesAtivas) {
+        <button (click)="sessao.navegar('fontes', {})">Configurar sites</button>
+      }
+      @if (estado.fontesComErro) {
+        <button (click)="sessao.navegar('fontes', { situacao: 'erro' })">
+          Sites com falha · {{ estado.fontesComErro }}
+        </button>
+      }
+      @if (estado.vagasPendentes) {
+        <button (click)="sessao.navegar('pendentes', {})">
+          Vagas para revisar · {{ estado.vagasPendentes }}
+        </button>
+      }
+      @if (estado.fontesSemIntegracao) {
+        <button (click)="sessao.navegar('fontes', { situacao: 'integracao_pendente' })">
+          Sem integração · {{ estado.fontesSemIntegracao }}
+        </button>
+      }
+    </div>
+  }
+  <section class="cartao">
+    <div class="linha">
+      <h2>Vagas recentes</h2>
+      <button class="ligacao" (click)="sessao.navegar('vagas', {})">
+        Ver todas <js-icone nome="seta" />
+      </button>
+    </div>
+    @for (vagaAtual of recentes.itens(); track vagaAtual.id) {
+      <a
+        class="previa"
+        [href]="vagaAtual.url"
+        target="_blank"
+        rel="noopener noreferrer"
+        (click)="sessao.visualizar(vagaAtual)"
+        ><b class="avatar">{{ vagaAtual.empresa.charAt(0) }}</b>
+        <div>
+          <strong>{{ vagaAtual.titulo }}</strong
+          ><small
+            >{{ vagaAtual.empresa }} · {{ rotulo(vagaAtual.modalidade) }} ·
+            {{ data(vagaAtual.primeira_deteccao) }}</small
+          >
+        </div>
+        @if (!vagaAtual.visualizada_em) {
+          <span class="selo verde">Nova</span>
+        }
+        <js-icone nome="abrir"
+      /></a>
+    } @empty {
+      <p>
+        {{
+          recentes.carregando()
+            ? 'Consultando vagas…'
+            : recentes.erro() || 'As vagas que atendem ao seu perfil aparecerão aqui.'
+        }}
+      </p>
+    }
+  </section>
+}

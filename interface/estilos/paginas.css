@@ -1,0 +1,242 @@
+/* Painel e ações rápidas. */
+.metricas,
+.dupla,
+.sites {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.metricas {
+  margin-bottom: 18px;
+}
+.metricas button {
+  display: block;
+  text-align: left;
+  color: var(--secundario);
+  padding: 20px;
+  font-weight: 600;
+}
+.metricas button:hover:not(:disabled) {
+  background: white;
+  border-color: #9bc6fd;
+  box-shadow: 0 6px 22px #1256b410;
+}
+.metricas strong {
+  display: block;
+  color: var(--texto);
+  font-size: 2.1rem;
+  letter-spacing: -0.045em;
+  margin: 14px 0 2px;
+}
+.metricas small {
+  font-weight: 400;
+}
+.metricas js-icone {
+  float: right;
+  color: var(--azul);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--claro);
+  display: grid;
+  place-items: center;
+}
+.metricas button:nth-child(2) js-icone {
+  color: var(--verde);
+  background: #def8f4;
+}
+.metricas button:nth-child(3) js-icone {
+  color: #7457ce;
+  background: #f0ecff;
+}
+.metricas button:nth-child(4) js-icone {
+  color: #b35b04;
+  background: #fff0df;
+}
+.dupla {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.proxima {
+  background:
+    radial-gradient(circle at 94% 94%, #12d5cc 0 5px, transparent 6px),
+    repeating-radial-gradient(circle at 94% 94%, transparent 0 37px, #ffffff18 38px 39px),
+    linear-gradient(110deg, #0748ac, #086ad6);
+  color: white;
+  border: 0;
+}
+.proxima .legenda {
+  color: #a4fff7;
+}
+.proxima h2 {
+  font-size: clamp(1.55rem, 2.7vw, 2.05rem);
+  margin-top: 20px;
+}
+.proxima p,
+.proxima button {
+  color: white;
+}
+progress {
+  width: 100%;
+  accent-color: #00867a;
+  height: 12px;
+  margin: 2px 0 8px;
+}
+.previa,
+.identidade {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.previa {
+  padding: 16px 0;
+  border-top: 1px solid var(--borda);
+  color: var(--texto);
+  text-decoration: none;
+}
+.previa:hover {
+  color: var(--azul);
+}
+.previa div {
+  flex: 1;
+  min-width: 0;
+}
+.previa:last-child {
+  padding-bottom: 0;
+}
+.previa js-icone {
+  color: var(--azul);
+}
+.identidade {
+  align-items: flex-start;
+}
+.identidade h2 {
+  margin: 5px 0;
+}
+.local,
+.endereco {
+  font-size: 0.87rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 15px 0;
+}
+.motivo {
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+.sites {
+  grid-template-columns: minmax(245px, 1fr) minmax(0, 2fr);
+  align-items: start;
+}
+.sites .campos {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+}
+.tarefa {
+  border-top: 1px solid var(--borda);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.salvar {
+  position: sticky;
+  bottom: 12px;
+  box-shadow: 0 6px 22px #1939611a;
+  padding: 12px 16px;
+  border: 1px solid var(--borda);
+  background: white;
+  border-radius: 16px;
+}
+@media (max-width: 1140px) {
+  .metricas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sites {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 800px) {
+  .salvar {
+    bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+  .dupla {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+@media (max-width: 550px) {
+  .metricas {
+    gap: 9px;
+  }
+  .metricas button {
+    padding: 14px;
+    font-size: 0.82rem;
+  }
+  .metricas js-icone {
+    float: none;
+    margin-bottom: 10px;
+  }
+  .metricas strong {
+    margin: 6px 0;
+  }
+  .metricas small {
+    font-size: 0.75rem;
+  }
+  .salvar button,
+  .titulo > button {
+    width: 100%;
+  }
+  .previa {
+    gap: 8px;
+  }
+  .previa .avatar {
+    display: none;
+  }
+}
+
+.filtros {
+  margin: 0 0 18px;
+  padding-block: 8px;
+}
+.filtros > summary {
+  color: var(--texto);
+  font-size: 1rem;
+}
+.filtros[open] {
+  padding-bottom: 20px;
+}
+.salvar:not(.alterada) {
+  position: static;
+}
+@media (max-width: 550px) {
+  .abas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .abas button:not(.ativo) {
+    background: #e8eff8;
+  }
+  .salvar.alterada {
+    padding: 7px;
+    gap: 4px;
+  }
+  .salvar.alterada small {
+    font-size: 0.75rem;
+  }
+  .salvar.alterada button {
+    width: auto;
+    font-size: 0.82rem;
+    padding: 9px;
+  }
+  .titulo {
+    gap: 8px;
+  }
+  .titulo p {
+    margin-bottom: 5px;
+  }
+}

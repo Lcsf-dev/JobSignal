@@ -1,0 +1,103 @@
+@let vagaAtual = vaga();
+<article class="cartao vaga">
+  <div class="identidade">
+    <b class="avatar">{{ vagaAtual.empresa.charAt(0) }}</b>
+    <div>
+      <small>{{ vagaAtual.empresa }} · {{ vagaAtual.fonte_nome }}</small>
+      <h2>{{ vagaAtual.titulo }}</h2>
+      <p class="local">{{ vagaAtual.localidade || 'Localidade não informada' }}</p>
+    </div>
+  </div>
+  <div class="etiquetas">
+    @if (vagaAtual.encerrada_em) {
+      <span class="selo atencao">Ausente nas últimas consultas</span>
+    }
+    @if (!vagaAtual.visualizada_em) {
+      <span class="selo verde">Nova</span>
+    }
+    @if (vagaAtual.acompanhamento !== 'novo') {
+      <span class="selo">{{ rotulo(vagaAtual.acompanhamento) }}</span>
+    }
+    @if (vagaAtual.tipo) {
+      <span class="selo">{{ rotulo(vagaAtual.tipo) }}</span>
+    }
+    @if (vagaAtual.modalidade) {
+      <span class="selo">{{ rotulo(vagaAtual.modalidade) }}</span>
+    }
+    @if (vagaAtual.noturna) {
+      <span class="selo">Noturna</span>
+    }
+    @if (vagaAtual.marcadores.includes('pcd')) {
+      <span class="selo">Afirmativa para PcD</span>
+    }
+    @if (vagaAtual.marcadores.includes('mulheres')) {
+      <span class="selo">Afirmativa para mulheres</span>
+    }
+    @if (vagaAtual.repeticoes) {
+      <span class="selo">Mesmo link em outros registros · {{ vagaAtual.repeticoes }}</span>
+    }
+  </div>
+  @if (vagaAtual.classificacao !== 'elegivel') {
+    <p class="motivo">{{ vagaAtual.motivo }}</p>
+  }
+  <small>
+    @if (vagaAtual.arquivada_em) {
+      Arquivada em {{ data(vagaAtual.arquivada_em) }} ·
+    }
+    @if (vagaAtual.publicada_em) {
+      Publicada em {{ data(vagaAtual.publicada_em) }} ·
+    }
+    Encontrada em {{ data(vagaAtual.primeira_deteccao) }}</small
+  >
+  <details>
+    <summary>Detalhes da vaga</summary>
+    <p>{{ rotulo(vagaAtual.classificacao) }} · {{ vagaAtual.motivo }}</p>
+    <small
+      >Última confirmação em {{ data(vagaAtual.ultima_confirmacao) }} ·
+      {{
+        vagaAtual.notificada_em
+          ? 'Notificada em ' + data(vagaAtual.notificada_em)
+          : 'Sem notificação confirmada'
+      }}</small
+    >
+  </details>
+  <div class="acoes">
+    <a
+      class="botao primario"
+      [href]="vagaAtual.url"
+      target="_blank"
+      rel="noopener noreferrer"
+      (click)="sessao.visualizar(vagaAtual)"
+      >Abrir anúncio <js-icone nome="abrir"
+    /></a>
+    @if (vagaAtual.arquivada_em) {
+      <button (click)="sessao.acompanhar(vagaAtual, 'novo')" [disabled]="sessao.ocupado()">
+        Restaurar vaga
+      </button>
+    } @else if (vagaAtual.classificacao === 'elegivel') {
+      <button
+        (click)="
+          sessao.acompanhar(
+            vagaAtual,
+            vagaAtual.acompanhamento === 'interesse' ? 'novo' : 'interesse'
+          )
+        "
+        [disabled]="sessao.ocupado()"
+      >
+        <js-icone nome="interesse" />{{
+          vagaAtual.acompanhamento === 'interesse' ? 'Remover interesse' : 'Tenho interesse'
+        }}
+      </button>
+      <button (click)="sessao.acompanhar(vagaAtual, 'candidatura')" [disabled]="sessao.ocupado()">
+        Me candidatei
+      </button>
+      <button
+        class="perigo"
+        (click)="sessao.acompanhar(vagaAtual, 'descartado')"
+        [disabled]="sessao.ocupado()"
+      >
+        Descartar
+      </button>
+    }
+  </div>
+</article>

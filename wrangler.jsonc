@@ -4,7 +4,7 @@
   "main": "servidor/entrada.ts",
   "compatibility_date": "2026-10-08",
   "assets": {
-    "directory": "./dist/jobsignal/browser",
+    "directory": "./compilado/navegador",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"],

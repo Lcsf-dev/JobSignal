@@ -1,0 +1,124 @@
+@if (sessao.restaurando()) {
+  <main class="central" role="status">Abrindo seu painel…</main>
+} @else if (!sessao.estado()) {
+  <main class="acesso">
+    <section>
+      <img src="/logotipo.webp" alt="JobSignal" width="218" />
+      <div class="legenda">Seu radar de oportunidades</div>
+      <h1>Encontre sua próxima oportunidade<span>.</span></h1>
+      <p>Reúna vagas de tecnologia, acompanhe candidaturas e receba avisos com o seu perfil.</p>
+      <form (submit)="$event.preventDefault(); sessao.entrar(chave.value)">
+        <label
+          >Chave pessoal de acesso<input
+            #chave
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="Digite sua chave"
+        /></label>
+        <button class="primario" [disabled]="sessao.ocupado()">
+          {{ sessao.ocupado() ? 'Entrando…' : 'Acessar painel' }} <js-icone nome="seta" />
+        </button>
+      </form>
+      @if (sessao.erro()) {
+        <p role="alert" class="perigo">{{ sessao.erro() }}</p>
+      }
+      <small>A chave fica somente nesta sessão do navegador.</small>
+    </section>
+    <div class="arte" aria-hidden="true">
+      <div class="radar"><i></i></div>
+    </div>
+  </main>
+} @else {
+  <aside [class.aberta]="mais()" (keydown.escape)="mais.set(false)">
+    <img src="/logotipo.webp" alt="JobSignal" width="168" />
+    <button class="movel fechar" aria-label="Fechar menu" (click)="mais.set(false)">
+      <js-icone nome="fechar" />
+    </button>
+    <nav aria-label="Navegação principal">
+      @for (item of sessao.menu; track item) {
+        @if (item === 'painel' || item === 'historico_vagas') {
+          <small class="legenda">{{ item === 'painel' ? 'Meu espaço' : 'Acompanhamento' }}</small>
+        }
+        <button [attr.aria-current]="sessao.aba() === item ? 'page' : null" (click)="navegar(item)">
+          <js-icone [nome]="item" />{{ sessao.abas[item] }}
+        </button>
+      }
+    </nav>
+    <button class="sair" (click)="sair()"><js-icone nome="sair" />Sair da sessão</button>
+  </aside>
+  @if (mais()) {
+    <button class="fundo movel" aria-label="Fechar navegação" (click)="mais.set(false)"></button>
+  }
+  <div class="corpo">
+    <header>
+      <img class="movel" src="/logotipo.webp" alt="JobSignal" width="137" /><span class="caminho"
+        >JobSignal　/　<strong>{{ sessao.abas[sessao.aba()] }}</strong></span
+      >
+      @if (sessao.estado()?.execucaoAtiva) {
+        <button class="andamento" (click)="navegar('painel')">Buscando…</button>
+      }
+      <button
+        aria-label="Atualizar dados"
+        title="Atualizar dados"
+        [disabled]="sessao.ocupado()"
+        (click)="sessao.atualizar()"
+      >
+        <js-icone nome="atualizar" />
+      </button>
+    </header>
+    <main id="conteudo" tabindex="-1">
+      @if (sessao.erro() || sessao.aviso()) {
+        <div
+          class="mensagem"
+          [class.falha]="sessao.erro()"
+          [attr.role]="sessao.erro() ? 'alert' : 'status'"
+        >
+          {{ sessao.erro() || sessao.aviso() }}
+          @if (sessao.desfazer(); as vaga) {
+            <button (click)="sessao.acompanhar(vaga, vaga.acompanhamento)">Desfazer</button>
+          }
+          <button aria-label="Fechar mensagem" (click)="sessao.limpar()">
+            <js-icone nome="fechar" />
+          </button>
+        </div>
+      }
+      @switch (sessao.aba()) {
+        @case ('painel') {
+          <js-painel />
+        }
+        @case ('fontes') {
+          <js-fontes />
+        }
+        @case ('historico') {
+          <js-historico />
+        }
+        @case ('ajustes') {
+          <js-preferencias />
+        }
+        @default {
+          <js-vagas />
+        }
+      }
+    </main>
+    <footer>
+      Desenvolvido por Lucas Fernandes ·
+      <a
+        href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=lucas.lcsf.dev%40gmail.com"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Contato</a
+      >
+    </footer>
+  </div>
+  <nav class="inferior movel" aria-label="Navegação móvel">
+    @for (item of principais; track item) {
+      <button (click)="navegar(item)" [attr.aria-current]="sessao.aba() === item ? 'page' : null">
+        <js-icone [nome]="item" />{{ item === 'historico' ? 'Buscas' : sessao.abas[item] }}
+      </button>
+    }
+    <button [attr.aria-expanded]="mais()" (click)="mais.set(!mais())">
+      <js-icone nome="mais" />Mais
+    </button>
+  </nav>
+}

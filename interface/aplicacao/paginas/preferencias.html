@@ -1,0 +1,210 @@
+<div class="titulo">
+  <div>
+    <div class="legenda">Configurações</div>
+    <h1>Seu perfil de busca<span>.</span></h1>
+    <p>As preferências valem para as próximas consultas e alertas.</p>
+  </div>
+</div>
+<form (ngSubmit)="salvar()" #formulario="ngForm">
+  <fieldset [disabled]="sessao.ocupado()">
+    <section class="cartao">
+      <h2>Nível de experiência</h2>
+      <p>Selecione um ou mais níveis de tecnologia.</p>
+      <div class="escolhas">
+        @for (tipo of tipos; track tipo) {
+          <label class="opcao"
+            ><input
+              type="checkbox"
+              [checked]="configuracao.tipos.includes(tipo)"
+              (change)="alternar(configuracao.tipos, tipo)"
+            />{{ rotulo(tipo) }}</label
+          >
+        }
+      </div>
+      @if (!configuracao.tipos.length) {
+        <p class="perigo">Escolha pelo menos um nível.</p>
+      }
+    </section>
+    <section class="cartao">
+      <h2>Modalidade e localização</h2>
+      <p>
+        Vagas remotas em todo o Brasil. Para híbridas e presenciais, você escolhe onde pode
+        trabalhar.
+      </p>
+      <div class="escolhas">
+        @for (m of modalidades; track m) {
+          <label class="opcao"
+            ><input
+              type="checkbox"
+              [checked]="configuracao.perfil.modalidades.includes(m)"
+              (change)="alternar(configuracao.perfil.modalidades, m)"
+            />{{ rotulo(m) }}</label
+          >
+        }
+      </div>
+      @if (!configuracao.perfil.modalidades.length) {
+        <p class="perigo">Escolha pelo menos uma modalidade.</p>
+      }
+      @if (
+        configuracao.perfil.modalidades.includes('presencial') ||
+        configuracao.perfil.modalidades.includes('hibrido')
+      ) {
+        <h3>Estados de interesse</h3>
+        <p>
+          {{
+            configuracao.perfil.estados.length
+              ? configuracao.perfil.estados.join(' · ')
+              : 'Todos os estados. Selecione as UFs para restringir a busca.'
+          }}
+        </p>
+        <div class="escolhas estados">
+          @for (uf of estados; track uf) {
+            <label class="opcao"
+              ><input
+                type="checkbox"
+                [checked]="configuracao.perfil.estados.includes(uf)"
+                (change)="alternar(configuracao.perfil.estados, uf)"
+              />{{ uf }}</label
+            >
+          }
+        </div>
+        <button type="button" (click)="configuracao.perfil.estados = []">Limpar seleção</button>
+      }
+      <h3>Turno</h3>
+      <label class="opcao"
+        ><input type="checkbox" name="noturnas" [(ngModel)]="configuracao.perfil.noturnas" />Somente
+        vagas noturnas</label
+      >
+      <small>Sem confirmação do turno, a vaga fica pendente quando esta opção está ativa.</small>
+    </section>
+    <div class="dupla">
+      <section class="cartao">
+        <h2>Vagas afirmativas</h2>
+        <label class="opcao"
+          ><input type="checkbox" name="pcd" [(ngModel)]="configuracao.incluir_pcd" />Incluir vagas
+          para PcD</label
+        >
+        <label class="opcao"
+          ><input
+            type="checkbox"
+            name="mulheres"
+            [(ngModel)]="configuracao.incluir_mulheres"
+          />Incluir vagas para mulheres</label
+        >
+      </section>
+      <section class="cartao">
+        <h2>Agenda diária</h2>
+        <p>Horário de Brasília. A busca manual continua disponível durante a pausa.</p>
+        <div class="campos">
+          <label
+            >Primeira busca<input
+              type="time"
+              required
+              name="manha"
+              [(ngModel)]="configuracao.horario_manha" /></label
+          ><label
+            >Segunda busca<input
+              type="time"
+              required
+              name="noite"
+              [(ngModel)]="configuracao.horario_noite"
+          /></label>
+        </div>
+        <label class="opcao"
+          ><input type="checkbox" name="pausa" [(ngModel)]="configuracao.pausado" />Pausar buscas
+          automáticas</label
+        >
+      </section>
+    </div>
+    <section class="cartao">
+      <h2>Notificações por e-mail</h2>
+      <label class="opcao"
+        ><input type="checkbox" name="ativo" [(ngModel)]="configuracao.email_ativo" />Enviar resumo
+        com as oportunidades ainda não notificadas</label
+      >
+      <div class="campos">
+        <label
+          >Remetente<input
+            type="email"
+            name="remetente"
+            email
+            required
+            [(ngModel)]="configuracao.email_remetente"
+        /></label>
+        <label
+          >Destinatário<input
+            type="email"
+            name="destinatario"
+            email
+            required
+            [(ngModel)]="configuracao.email_destinatario"
+        /></label>
+      </div>
+      @if (formulario.invalid) {
+        <p class="perigo">Confira os horários e os endereços de e-mail.</p>
+      }
+      <p>
+        {{
+          sessao.estado()?.emailConfigurado
+            ? 'Gmail configurado.'
+            : 'Configure uma senha de aplicativo do Gmail para receber alertas.'
+        }}
+      </p>
+      @if (!sessao.estado()?.credencialExterna) {
+        <button type="button" (click)="mostrarSenha = !mostrarSenha; senha = ''">
+          {{
+            mostrarSenha
+              ? 'Cancelar'
+              : sessao.estado()?.emailConfigurado
+                ? 'Trocar senha de aplicativo'
+                : 'Configurar Gmail'
+          }}
+        </button>
+        @if (mostrarSenha) {
+          <p>
+            Crie uma
+            <a
+              href="https://myaccount.google.com/apppasswords"
+              target="_blank"
+              rel="noopener noreferrer"
+              >senha de aplicativo do Google</a
+            >
+            com o remetente salvo. Nunca use a senha pessoal.
+          </p>
+          <label
+            >Senha de aplicativo<input
+              name="senha"
+              type="password"
+              autocomplete="new-password"
+              [(ngModel)]="senha"
+          /></label>
+          <button type="button" [disabled]="!senha.trim() || alterada()" (click)="salvarSenha()">
+            Salvar senha de aplicativo
+          </button>
+        }
+      } @else {
+        <small>A credencial é gerenciada no servidor.</small>
+      }
+      <button
+        type="button"
+        (click)="testar()"
+        [disabled]="alterada() || !sessao.estado()?.emailConfigurado"
+      >
+        Enviar e-mail de teste
+      </button>
+      @if (alterada()) {
+        <small>Salve as preferências antes de testar o envio ou alterar a senha.</small>
+      }
+    </section>
+    <section class="cartao linha">
+      <h2>Sessão pessoal</h2>
+      <button type="button" (click)="sessao.sair()">Sair da sessão</button>
+    </section>
+  </fieldset>
+  <div class="salvar" [class.alterada]="alterada()">
+    <small>{{ alterada() ? 'Alterações não salvas' : 'Preferências atualizadas' }}</small
+    ><button class="primario" [disabled]="sessao.ocupado() || formulario.invalid || !alterada()">
+      Salvar preferências
+    </button>
+  </div>
+</form>

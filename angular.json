@@ -35,23 +35,23 @@
         }
       },
       "root": "",
-      "sourceRoot": "src",
+      "sourceRoot": "interface",
       "prefix": "app",
       "architect": {
         "build": {
           "builder": "@angular/build:application",
           "options": {
-            "browser": "src/main.ts",
-            "tsConfig": "tsconfig.app.json",
+            "outputPath": { "base": "compilado", "browser": "navegador" },
+            "index": { "input": "interface/inicio.html", "output": "index.html" },
+            "browser": "interface/principal.ts",
+            "tsConfig": "configuracoes/interface.json",
             "assets": [
               {
                 "glob": "**/*",
-                "input": "public"
+                "input": "publico"
               }
             ],
-            "styles": [
-              "src/styles.css"
-            ]
+            "styles": ["interface/estilos.css"]
           },
           "configurations": {
             "production": {

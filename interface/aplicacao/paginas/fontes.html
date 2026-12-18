@@ -1,0 +1,141 @@
+@let filtros = lista.filtros;
+<div class="titulo">
+  <div>
+    <div class="legenda">Fontes de dados</div>
+    <h1>Sites monitorados<span>.</span></h1>
+    <p>
+      {{ sessao.estado()?.fontesAtivas }} ativos · {{ sessao.estado()?.fontesPausadas }} pausados ·
+      {{ sessao.estado()?.fontesSemIntegracao }} sem integração
+    </p>
+  </div>
+</div>
+<div class="sites">
+  <form class="cartao" (ngSubmit)="salvar()">
+    <h2>{{ edicao ? 'Editar site' : 'Adicionar site' }}</h2>
+    <label
+      >Empresa ou plataforma<input name="nome" [(ngModel)]="nome" required maxlength="100"
+    /></label>
+    <label
+      >Página de vagas<input
+        name="url"
+        [(ngModel)]="url"
+        (ngModelChange)="plataforma.set('')"
+        (blur)="identificar()"
+        type="url"
+        required
+        placeholder="https://…"
+    /></label>
+    <p>
+      {{
+        plataforma()
+          ? plataforma() === 'pendente'
+            ? 'Sem integração. O cadastro ficará em espera.'
+            : 'Integração reconhecida · ' + rotulo(plataforma())
+          : 'Cole o link da listagem de vagas para verificar a integração.'
+      }}
+    </p>
+    <button class="primario" [disabled]="sessao.ocupado() || !nome.trim() || !url.trim()">
+      {{ edicao ? 'Salvar alterações' : 'Cadastrar site' }}
+    </button>
+    @if (edicao) {
+      <button type="button" (click)="editar()">Cancelar</button>
+    }
+  </form>
+  <div>
+    <form class="cartao" (ngSubmit)="lista.aplicar()">
+      <div class="campos">
+        <label>Site<input name="pesquisa" type="search" [(ngModel)]="filtros['nome']" /></label>
+        <label
+          >Plataforma<select name="plataforma" [(ngModel)]="filtros['plataforma']">
+            <option [ngValue]="undefined">Todas</option>
+            @for (p of sessao.estado()?.plataformas; track p) {
+              <option [value]="p">{{ rotulo(p) }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Situação<select name="situacao" [(ngModel)]="filtros['situacao']">
+            <option [ngValue]="undefined">Todos</option>
+            <option value="ativa">Ativos</option>
+            <option value="pausada">Pausados</option>
+            <option value="erro">Com falha</option>
+            <option value="integracao_pendente">Sem integração</option>
+            <option value="excluida">Removidos</option>
+          </select></label
+        >
+      </div>
+      <div class="acoes">
+        <button class="primario">Pesquisar</button
+        ><button type="button" (click)="lista.aplicar(true)">Limpar</button>
+      </div>
+    </form>
+    @for (fonte of lista.itens(); track fonte.id) {
+      <article class="cartao">
+        <div class="linha">
+          <h2>{{ fonte.nome }}</h2>
+          <span class="selo" [class.atencao]="fonte.ultimo_erro">{{
+            fonte.estado === 'excluida'
+              ? 'Removido'
+              : fonte.plataforma === 'pendente'
+                ? 'Sem integração'
+                : fonte.ativa
+                  ? 'Ativo'
+                  : 'Pausado'
+          }}</span>
+        </div>
+        <p class="endereco">{{ fonte.url }}</p>
+        <small
+          >{{ rotulo(fonte.plataforma) }} · {{ fonte.total_vagas }} vagas lidas · Último sucesso em
+          {{ data(fonte.ultima_consulta) }}</small
+        >
+        @if (fonte.ultimo_erro) {
+          <p class="motivo">A consulta falhou. Confira o endereço e tente novamente mais tarde.</p>
+          <details>
+            <summary>Detalhes tarefaécnicos</summary>
+            {{ fonte.ultimo_erro }}
+          </details>
+        }
+        <div class="acoes">
+          @if (fonte.estado === 'excluida') {
+            <button
+              (click)="
+                alterar('Site recuperado.', fonte.id, 'PATCH', {
+                  ativa: fonte.plataforma !== 'pendente',
+                })
+              "
+            >
+              Recuperar site
+            </button>
+          } @else {
+            <button (click)="editar(fonte)">Editar</button>
+            @if (fonte.plataforma !== 'pendente') {
+              <button
+                (click)="
+                  alterar('Situação atualizada.', fonte.id, 'PATCH', { ativa: !fonte.ativa })
+                "
+              >
+                {{ fonte.ativa ? 'Pausar' : 'Ativar' }}
+              </button>
+              @if (fonte.ativa) {
+                <button
+                  (click)="sessao.buscar(fonte.id)"
+                  [disabled]="sessao.ocupado() || !!sessao.estado()?.execucaoAtiva"
+                >
+                  Consultar agora
+                </button>
+              }
+            }
+            <button class="perigo" (click)="excluir(fonte)">Excluir</button>
+          }
+        </div>
+      </article>
+    } @empty {
+      <p>
+        {{
+          lista.carregando() ? 'Consultando sites…' : lista.erro() || 'Nenhum site nesta seleção.'
+        }}
+      </p>
+    }
+    <js-paginacao [lista]="lista" />
+  </div>
+</div>

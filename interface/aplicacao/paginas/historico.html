@@ -1,0 +1,62 @@
+<div class="titulo">
+  <div>
+    <div class="legenda">Atividade</div>
+    <h1>Histórico de buscas<span>.</span></h1>
+    <p>Confira cada consulta e o envio dos avisos.</p>
+  </div>
+</div>
+<form class="acoes" (ngSubmit)="lista.aplicar()">
+  <label>Data da busca<input type="date" name="data" [(ngModel)]="lista.filtros['data']" /></label
+  ><button>Filtrar</button><button type="button" (click)="lista.aplicar(true)">Limpar</button>
+</form>
+@for (registro of lista.itens(); track registro.id) {
+  @let busca =
+    sessao.estado()?.execucaoAtiva?.id === registro.id ? sessao.estado()!.execucaoAtiva! : registro;
+  <article class="cartao">
+    <div class="linha">
+      <h2>
+        {{ busca.prevista_em.includes('T') ? 'Manual' : 'Agendada' }} ·
+        {{ previsao(busca.prevista_em) }}
+      </h2>
+      <span class="selo" [class.atencao]="busca.erros">{{ rotulo(busca.estado) }}</span>
+    </div>
+    <p>
+      {{ busca.concluida_fontes }} de {{ busca.total_fontes }} sites · {{ registro.novas }} novas
+      vagas · {{ busca.erros }} falhas · {{ duracao(busca.iniciada_em, busca.concluida_em) }}
+    </p>
+    <small>Início em {{ data(busca.iniciada_em) }} · Término {{ data(busca.concluida_em) }}</small>
+    <p>
+      E-mail · {{ rotulo(busca.email_estado) }} · {{ busca.email_total_vagas }} vagas
+      {{ busca.email_erro }}
+    </p>
+    @if (busca.total_fontes) {
+      <button (click)="alternar(busca.id)" [attr.aria-expanded]="aberta() === busca.id">
+        {{ aberta() === busca.id ? 'Ocultar' : 'Ver' }} detalhes dos sites
+      </button>
+    }
+    @if (aberta() === busca.id) {
+      @for (tarefa of tarefas(); track tarefa.id) {
+        <div class="tarefa">
+          <div class="linha">
+            <strong>{{ tarefa.fonte }}</strong
+            ><span>{{ rotulo(tarefa.estado) }}</span>
+          </div>
+          <small
+            >{{ tarefa.vagas_lidas }} vagas · {{ tarefa.vagas_novas }} novas · Tentativas
+            {{ tarefa.tentativas }}</small
+          >
+          @if (tarefa.erro) {
+            <p class="perigo">{{ tarefa.erro }}</p>
+          }
+        </div>
+      } @empty {
+        <p>Carregando detalhes…</p>
+      }
+    }
+  </article>
+} @empty {
+  <p>
+    {{ lista.carregando() ? 'Carregando buscas…' : lista.erro() || 'Nenhuma busca nesta seleção.' }}
+  </p>
+}
+<js-paginacao [lista]="lista" />
