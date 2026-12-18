@@ -1,15 +1,21 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // O nome identifica o Worker e main aponta para o código que recebe os eventos.
   "name": "jobsignal",
   "main": "servidor/entrada.ts",
+  // A data fixa a referência de compatibilidade usada pelo ambiente de execução.
   "compatibility_date": "2026-10-08",
+  // Os arquivos gerados pelo Angular ficam disponíveis ao servidor pelo nome ASSETS.
   "assets": {
     "directory": "./compilado/navegador",
     "binding": "ASSETS",
+    // As páginas da interface usam o HTML inicial. Os caminhos da API passam antes pelo Worker.
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"],
   },
+  // A coleta usa o navegador remoto quando o site precisa executar JavaScript.
   "browser": { "binding": "BROWSER" },
+  // Cada limite mantém seu contador. A API escolhe a chave de contagem conforme a ação.
   "ratelimits": [
     {
       "name": "LIMITE_TENTATIVAS",
@@ -19,6 +25,7 @@
     { "name": "LIMITE_API", "namespace_id": "21902", "simple": { "limit": 120, "period": 60 } },
     { "name": "LIMITE_ACOES", "namespace_id": "21903", "simple": { "limit": 2, "period": 60 } },
   ],
+  // O código acessa o banco D1 por ambiente.DB. As migrações descrevem a evolução das tabelas.
   "d1_databases": [
     {
       "binding": "DB",
@@ -27,9 +34,11 @@
       "database_id": "6e9ac62b-1f01-43eb-a551-4bfa4aa0a66f",
     },
   ],
+  // O produtor envia tarefas para a fila e o consumidor entrega essas tarefas ao Worker.
   "queues": {
     "producers": [{ "binding": "FILA", "queue": "jobsignal-buscas" }],
     "consumers": [{ "queue": "jobsignal-buscas", "max_batch_size": 1, "max_retries": 2 }],
   },
+  // A cada cinco minutos o Worker verifica a agenda e o trabalho pendente.
   "triggers": { "crons": ["*/5 * * * *"] },
 }

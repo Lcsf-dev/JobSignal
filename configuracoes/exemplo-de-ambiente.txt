@@ -1,1 +1,2 @@
+# Copie este modelo para .dev.vars na raiz. Defina a chave pessoal somente na cópia local.
 ACESSO_TOKEN=troque_por_uma_chave_longa_aleatoria_com_ao_menos_24_caracteres

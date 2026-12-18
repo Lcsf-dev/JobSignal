@@ -1,23 +1,30 @@
 {
+  // Salvar um arquivo no editor e executar a compilação são operações independentes.
   "compileOnSave": false,
+  // Estas regras orientam o TypeScript a sinalizar possíveis erros durante o desenvolvimento.
   "compilerOptions": {
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,
+    // Verificamos caminhos sem retorno e casos de switch que continuam na opção seguinte sem intenção.
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    // Decoradores como @Component associam uma classe aos recursos usados pelo Angular.
     "experimentalDecorators": true,
     "importHelpers": true,
+    // O alvo indica quais recursos da linguagem podem permanecer no JavaScript gerado.
     "target": "ES2022",
     "module": "preserve"
   },
+  // O Angular também verifica se os campos usados nos modelos HTML existem e têm tipos compatíveis.
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,
     "strictTemplates": true,
     "strictInjectionParameters": true,
     "strictInputAccessModifiers": true
   },
+  // A raiz aponta para a configuração que seleciona os arquivos da interface.
   "files": [],
   "references": [
     {

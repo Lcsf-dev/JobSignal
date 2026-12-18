@@ -1,11 +1,13 @@
 {
   // Mais informações em: https://go.microsoft.com/fwlink/?linkid=830387
   "version": "0.2.0",
+  // Esta configuração inicia a depuração da interface no navegador.
   "configurations": [
     {
       "name": "Iniciar a interface",
       "type": "chrome",
       "request": "launch",
+      // Antes de abrir a URL local, o editor executa a tarefa de desenvolvimento definida em tasks.json.
       "preLaunchTask": "npm: start",
       "url": "http://localhost:4200/"
     }

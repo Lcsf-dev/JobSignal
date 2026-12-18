@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="JobSignal">
+  <!-- O retângulo com cantos arredondados forma o fundo do ícone da aba. -->
   <rect width="64" height="64" rx="16" fill="#ecf7ff"/>
+  <!-- O ponto e os dois arcos representam o sinal do radar em coordenadas do desenho. -->
   <circle cx="17" cy="39" r="7" fill="#17d9c7"/>
   <path d="M17 22a17 17 0 0 1 17 17" fill="none" stroke="#10b6e6" stroke-linecap="round" stroke-width="7"/>
   <path d="M17 9a30 30 0 0 1 30 30" fill="none" stroke="#0865e7" stroke-linecap="round" stroke-width="7"/>

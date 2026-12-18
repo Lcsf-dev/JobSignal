@@ -1,4 +1,5 @@
 {
   // Mais informações em: https://go.microsoft.com/fwlink/?linkid=827846
+  // Esta extensão ajuda o editor a reconhecer os componentes e as expressões do Angular no HTML.
   "recommendations": ["angular.ng-template"]
 }

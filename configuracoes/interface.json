@@ -1,8 +1,11 @@
 {
+  // Reaproveitamos as regras gerais do TypeScript definidas na raiz do projeto.
   "extends": "../tsconfig.json",
   "compilerOptions": {
+    // Evitamos incluir automaticamente tipos globais de pacotes destinados a outros ambientes.
     "types": []
   },
+  // Os caminhos partem desta pasta. A compilação inclui o código da interface e deixa os testes separados.
   "include": ["../interface/**/*.ts"],
   "exclude": ["../interface/**/*.teste.ts"]
 }

@@ -1,14 +1,17 @@
 {
   // Mais informações em: https://go.microsoft.com/fwlink/?LinkId=733558
   "version": "2.0.0",
+  // O editor usa o comando start de package.json para iniciar a interface local.
   "tasks": [
     {
       "type": "npm",
       "script": "start",
+      // O servidor continua aberto enquanto o editor acompanha as mensagens do compilador.
       "isBackground": true,
       "problemMatcher": {
         "owner": "typescript",
         "pattern": "$tsc",
+        // Estes padrões marcam o começo e o fim de uma recompilação para o depurador.
         "background": {
           "activeOnStart": true,
           "beginsPattern": {

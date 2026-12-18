@@ -1,15 +1,21 @@
 {
+  // Este conjunto de opções verifica o servidor separadamente da aplicação Angular.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
+    // O empacotador resolve os módulos locais, inclusive importações com extensão .ts.
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
+    // As bibliotecas e os tipos descrevem os recursos disponíveis no Worker da Cloudflare.
     "lib": ["ES2022", "WebWorker"],
     "types": ["@cloudflare/workers-types"],
+    // O modo estrito ajuda a detectar valores ausentes e tipos incompatíveis.
     "strict": true,
+    // O TypeScript faz a verificação. A geração do pacote publicado fica com o Wrangler.
     "noEmit": true,
     "skipLibCheck": true
   },
+  // Os testes têm seu próprio comando de execução e ficam fora desta seleção.
   "include": ["../servidor/**/*.ts"],
   "exclude": ["../servidor/**/*.teste.ts"]
 }

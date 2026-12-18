@@ -1,7 +1,12 @@
+# A regra abaixo vale para todos os caminhos dos arquivos estáticos.
 /*
+  # O navegador deve respeitar o tipo do arquivo e impedir a exibição da página em molduras.
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
+  # Limitamos as informações enviadas ao seguir links e pedimos que os robôs não indexem o painel.
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex, nofollow
+  # A interface dispensa câmera, microfone e localização do dispositivo.
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  # A política de conteúdo indica as origens permitidas para scripts, estilos, imagens e conexões.
   Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:
