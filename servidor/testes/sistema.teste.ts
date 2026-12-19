@@ -139,6 +139,71 @@ test('bloqueia o acesso sem chave e permite reativar a mesma fonte', async (t) =
   assert.equal((await api('fontes', 'POST', apinfo))[0], 201);
   assert.equal(banco.prepare('SELECT ativa FROM fontes WHERE id=2').get().ativa, 1);
 });
+// O primeiro grupo indica como terminou o filtro. Só o segundo contém as vagas filtradas.
+function respostaApinfo(estado: string, cartoes: string[] = []) {
+  return Response.json({
+    success: true,
+    result: [
+      { results: [{ attributes: [{ name: 'data-estado', value: estado }] }] },
+      { results: cartoes.map((html) => ({ html })) },
+    ],
+  });
+}
+
+test('APInfo grava a vaga filtrada e preserva os dados quando o portal limita a leitura', async (t) => {
+  const { api, ambiente, executarTarefa, banco, fila } = simular(t);
+  await api('fontes', 'POST', apinfo);
+  const cartao =
+    '<div class="cargo">Analista Júnior</div><p>Home Office</p><a href="/apinfo/inc/enviecv.cfm?codvaga=123">Candidatar</a>';
+  ambiente.BROWSER = {
+    quickAction: async (acao, opcoes) => {
+      assert.equal(acao, 'scrape');
+      assert.equal(opcoes.waitForSelector.selector, '#jobsignal-apinfo');
+      assert.match(opcoes.elements[1].selector, /^#jobsignal-apinfo /);
+      assert.doesNotMatch(opcoes.addScriptTag[0].content, /requestSubmit/);
+      return respostaApinfo('pronto', [cartao]);
+    },
+  };
+  assert.equal((await api('executar?fonte=2', 'POST'))[0], 202);
+  assert.equal(await executarTarefa(), 'confirmada');
+  const anterior = banco.prepare('SELECT * FROM vagas WHERE fonte_id=2').get();
+  assert.equal(anterior.id_externo, '123');
+  assert.equal(anterior.modalidade, 'remoto');
+
+  // Simulamos outra rodada sem aguardar o intervalo real do navegador.
+  banco.exec('UPDATE browser_run_rate_limit SET proxima_chamada_em=0');
+  ambiente.BROWSER.quickAction = async () => respostaApinfo('limite');
+  assert.equal((await api('executar?fonte=2', 'POST'))[0], 202);
+  assert.equal(await executarTarefa(), 'confirmada');
+  assert.equal(fila.length, 0);
+  const tarefa = banco.prepare('SELECT * FROM tarefas ORDER BY id DESC LIMIT 1').get();
+  assert.equal(tarefa.estado, 'erro_final');
+  assert.equal(tarefa.tentativas, 1);
+  assert.match(tarefa.erro, /limite temporário/);
+  assert.deepEqual(banco.prepare('SELECT * FROM vagas WHERE fonte_id=2').get(), anterior);
+  assert.equal(banco.prepare('SELECT total_vagas FROM fontes WHERE id=2').get().total_vagas, 1);
+});
+
+test('APInfo diferencia resultado vazio, página incompleta e recarga do navegador', async () => {
+  const consultar = (resposta: Response) =>
+    coletarVagas(
+      identificarOrigem(apinfo.url),
+      apinfo.nome,
+      { quickAction: async () => resposta },
+      async () => {},
+    );
+  assert.deepEqual(await consultar(respostaApinfo('vazio')), []);
+  await assert.rejects(consultar(respostaApinfo('formulario')), /formulário/);
+  await assert.rejects(consultar(respostaApinfo('http-403')), /restringiu/);
+  await assert.rejects(consultar(respostaApinfo('http-429')), /limite temporário/);
+  await assert.rejects(consultar(respostaApinfo('pronto', ['<p>Sem link</p>'])), /título e link/);
+  await assert.rejects(consultar(respostaApinfo('formato')), /não foi possível confirmar/);
+  await assert.rejects(
+    consultar(new Response('The execution context was destroyed', { status: 422 })),
+    /recarregou/,
+  );
+});
+
 // Uma falha definitiva precisa liberar a próxima execução, inclusive se a agenda estiver pausada.
 test('a cota esgotada termina a busca e libera a próxima, inclusive em pausa', async (t) => {
   const { api, ambiente, executarTarefa, banco, fila } = simular(t);
