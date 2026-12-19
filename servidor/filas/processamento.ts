@@ -3,6 +3,7 @@ import { configuracaoAtual } from '../banco-de-dados/configuracao.ts';
 import { gravarVagas } from '../banco-de-dados/vagas.ts';
 import { identificarOrigem } from '../coleta/origem.ts';
 import { coletarVagas } from '../coleta/fontes.ts';
+import { RestricaoApinfo } from '../integracoes/apinfo.ts';
 import { reservarChamadaBrowserRun } from './limite-navegador.ts';
 import { concluirTarefa } from './execucoes.ts';
 // Reservar antes de consultar evita que duas entregas da mesma mensagem processem a fonte juntas.
@@ -89,7 +90,9 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
     const cotaDiariaEsgotada =
       erroBrowserRun && /Browser time limit exceeded for today/i.test(mensagem);
     const limiteDeChamadas = erroBrowserRun && /HTTP\s*429|rate limit exceeded/i.test(mensagem);
-    const maximoTentativas = cotaDiariaEsgotada ? 1 : limiteDeChamadas ? 2 : 3;
+    // Repetir um bloqueio do portal em poucos segundos só consumiria mais cota.
+    const maximoTentativas =
+      erro instanceof RestricaoApinfo || cotaDiariaEsgotada ? 1 : limiteDeChamadas ? 2 : 3;
     const repetir = tarefa.tentativas + 1 < maximoTentativas;
     await concluirTarefa(
       ambiente,
