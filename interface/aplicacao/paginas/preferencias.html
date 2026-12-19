@@ -1,20 +1,22 @@
 <!-- Estas preferências orientam as próximas coletas. Os filtros da página Vagas consultam anúncios já salvos. -->
-<div class="titulo">
-  <div>
-    <div class="legenda">Configurações</div>
-    <h1>Seu perfil de busca<span>.</span></h1>
-    <p>As preferências valem para as próximas consultas e alertas.</p>
+<form class="preferencias" (ngSubmit)="salvar()" #formulario="ngForm">
+  <div class="titulo">
+    <div>
+      <h1>Seu perfil de busca</h1>
+      <p>As preferências valem para as próximas consultas e alertas.</p>
+    </div>
+    <!-- Os dois botões de salvar enviam este mesmo formulário, sem repetir a lógica de validação. -->
+    <button class="primario" [disabled]="sessao.ocupado() || formulario.invalid || !alterada()">
+      <js-icone nome="salvar" />Salvar alterações
+    </button>
   </div>
-</div>
-<!-- O Angular reúne os campos em ngForm. Ao enviar, salvar() encaminha os valores ao servidor. -->
-<form (ngSubmit)="salvar()" #formulario="ngForm">
   <!-- O fieldset bloqueia os controles juntos enquanto a sessão processa uma ação. -->
   <fieldset [disabled]="sessao.ocupado()">
     <section class="cartao">
       <h2>Nível de experiência</h2>
       <p>Selecione um ou mais níveis de tecnologia.</p>
       <!-- O laço transforma cada nível disponível em uma opção que pode ser marcada ou desmarcada. -->
-      <div class="escolhas">
+      <div class="escolhas niveis">
         @for (tipo of tipos; track tipo) {
           <label class="opcao"
             ><input
@@ -90,6 +92,7 @@
       <!-- As opções afirmativas são independentes e permitem incluir os públicos selecionados. -->
       <section class="cartao">
         <h2>Vagas afirmativas</h2>
+        <p>Escolha quais oportunidades incluir.</p>
         <label class="opcao"
           ><input type="checkbox" name="pcd" [(ngModel)]="configuracao.incluir_pcd" />Incluir vagas
           para PcD</label
@@ -130,6 +133,7 @@
     <!-- O resumo usa os endereços configurados aqui quando as notificações estão ativas. -->
     <section class="cartao">
       <h2>Notificações por e-mail</h2>
+      <p>Configure o envio de oportunidades encontradas.</p>
       <label class="opcao"
         ><input type="checkbox" name="ativo" [(ngModel)]="configuracao.email_ativo" />Enviar resumo
         com as oportunidades ainda não notificadas</label
@@ -202,10 +206,11 @@
       }
       <button
         type="button"
+        class="secundario"
         (click)="testar()"
         [disabled]="alterada() || !sessao.estado()?.emailConfigurado"
       >
-        Enviar e-mail de teste
+        <js-icone nome="email" />Enviar e-mail de teste
       </button>
       <!-- Enquanto houver alterações por salvar, os botões de testar o envio e gravar a senha ficam bloqueados. -->
       @if (alterada()) {
@@ -222,7 +227,7 @@
   <div class="salvar" [class.alterada]="alterada()">
     <small>{{ alterada() ? 'Alterações não salvas' : 'Preferências atualizadas' }}</small
     ><button class="primario" [disabled]="sessao.ocupado() || formulario.invalid || !alterada()">
-      Salvar preferências
+      <js-icone nome="salvar" />Salvar alterações
     </button>
   </div>
 </form>

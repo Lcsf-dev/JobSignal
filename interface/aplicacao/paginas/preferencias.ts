@@ -1,5 +1,6 @@
 // As opções de monitoramento afetam a coleta e os alertas. Os filtros da pesquisa são independentes.
 import { Component, inject } from '@angular/core';
+import { Icone } from '../componentes/icone';
 import { FormsModule } from '@angular/forms';
 import { Sessao } from '../servicos/sessao';
 
@@ -9,7 +10,7 @@ import { rotulo } from '../utilitarios/formatacao';
 // O formulário é ligado ao componente pelo FormsModule do Angular.
 @Component({
   selector: 'js-preferencias',
-  imports: [FormsModule],
+  imports: [FormsModule, Icone],
   templateUrl: './preferencias.html',
 })
 export class Preferencias {
