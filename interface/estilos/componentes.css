@@ -1,201 +1,432 @@
-/* Os cartões e filtros têm a mesma estrutura em todas as listas. */
-/* Cartões e indicadores compartilham fundo e contorno para formar uma unidade visual. */
-.cartao,
-.metricas button {
-  background: var(--papel);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio);
-  box-shadow: 0 4px 18px #103c7105;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.cartao {
-  padding: clamp(18px, 2vw, 26px);
-  margin-bottom: 18px;
-}
-.cartao > button {
-  margin: 6px 6px 0 0;
-}
-/* O mesmo alinhamento distribui títulos e ações. As regras seguintes refinam cada grupo. */
-.linha,
+/* Estrutura comum aos títulos, formulários e cartões de todas as abas. */
 .titulo,
-.acoes,
-.paginacao,
-.avisos,
-.abas,
-.salvar {
+.linha,
+.acoes {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.titulo,
-.linha,
-.salvar {
+  gap: 12px;
   justify-content: space-between;
 }
 .titulo {
-  margin: 0 0 22px;
-  gap: 16px;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 26px;
 }
-.titulo .primario {
-  min-height: 48px;
-  padding: 12px 22px;
+.titulo p {
+  margin-top: 7px;
+  font-size: 14.5px;
 }
-/* A legenda identifica a seção sem competir visualmente com o título. */
-.legenda {
-  font-weight: 750;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  color: var(--verde);
-  letter-spacing: 0.13em;
-  margin: 0 0 9px;
-}
-/* Os campos são distribuídos em colunas que se adaptam à largura disponível. */
-.campos,
-.escolhas {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
-  align-items: end;
-  gap: 12px;
-  margin: 14px 0;
-}
-.escolhas {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
-}
-/* As siglas dos estados ocupam menos espaço que os nomes das modalidades. */
-.estados {
-  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
-  gap: 7px;
-}
-.campos label,
-.escolhas label {
-  margin: 0;
-}
-/* Os controles de página ficam agrupados para facilitar a navegação pela lista. */
-.paginacao {
-  justify-content: center;
+.titulo > button,
+.titulo > js-busca-agora,
+.linha > .ligacao {
+  flex: none;
 }
 .acoes {
-  align-items: end;
-  margin: 15px 0 0;
+  justify-content: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
 }
-.acoes label {
-  margin: 0;
+.cartao {
+  background: var(--papel);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+  padding: 21px;
+  min-width: 0;
 }
-form.acoes,
-.abas,
-.avisos {
-  margin-bottom: 18px;
+button.cartao {
+  text-align: left;
 }
-/* A classe ativo acompanha a aba escolhida no componente Angular. */
-.abas button {
-  background: transparent;
-  color: var(--secundario);
+button.cartao:hover:not(:disabled) {
+  border-color: var(--azul);
+  background: var(--papel);
+  box-shadow: 0 3px 9px #1852ab12;
 }
-.abas .ativo {
-  color: white;
-  background: var(--azul);
+.cartao h2 + p,
+.cartao h2 + small {
+  margin-top: 3px;
+  font-size: 13px;
+  display: block;
 }
-.abas .ativo:hover:not(:disabled) {
-  background: #064caa;
+.campos,
+.dupla,
+.escolhas {
+  display: grid;
+  gap: 13px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-/* A mensagem acompanha a rolagem para manter avisos e ações de desfazer visíveis. */
-.mensagem {
-  position: sticky;
-  top: 10px;
-  z-index: 3;
+.dupla {
+  gap: var(--intervalo);
+}
+.simbolo,
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  background: var(--celeste);
+  color: var(--azul);
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex: none;
+  --icone: 19px;
+}
+.avatar {
+  font-size: 17px;
+  font-weight: 700;
+}
+.simbolo[data-cor='verde'],
+.selo.verde,
+.avatar[data-cor='verde'] {
+  color: var(--verde);
+  background: var(--menta);
+}
+.simbolo[data-cor='laranja'],
+.selo.atencao,
+.motivo {
+  color: var(--laranja);
+  background: var(--areia);
+}
+.simbolo[data-cor='roxo'],
+.avatar[data-cor='roxo'] {
+  color: var(--roxo);
+  background: var(--lilas);
+}
+.simbolo[data-cor='neutro'] {
+  color: var(--suave);
+  background: var(--neutro);
+}
+.selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  background: var(--neutro);
+  color: var(--suave);
+  font-weight: 650;
+  border-radius: 6px;
+  line-height: 1.35;
+}
+.selo.azul {
+  background: var(--celeste);
+  color: var(--azul);
+}
+.selo.perigo,
+.motivo.perigo {
+  background: var(--rosa);
+  color: var(--vermelho);
+}
+.situacao::before {
+  content: '';
+  background: currentColor;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  flex: none;
+}
+.motivo {
   display: flex;
   align-items: center;
-  gap: 10px;
-  background: #e2fbef;
-  color: #075b47;
-  border: 1px solid #94d9c7;
-  border-radius: 14px;
-  padding: 10px 16px;
-  margin-bottom: 18px;
-  box-shadow: 0 4px 16px #10294714;
+  gap: 9px;
+  border-radius: 8px;
+  padding: 10px 13px;
+  font-size: 13px;
+  --icone: 16px;
+}
+.vazio {
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  font-size: 14px;
+  min-height: 143px;
+}
+.vazio .simbolo {
+  margin-bottom: 6px;
+}
+.vazio p,
+.nota {
+  font-size: 13px;
+}
+.paginacao {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  padding-top: 20px;
+  font-size: 14px;
+}
+.contagem {
+  font-size: 13px;
+  color: var(--suave);
+  margin: 16px 0 10px;
+}
+.contagem:empty {
+  display: none;
+}
+/* Os avisos permanecem no alcance da pessoa ao rolar a lista para desfazer uma ação. */
+.mensagem {
+  position: sticky;
+  top: 78px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--menta);
+  color: var(--verde);
+  padding: 9px 14px;
+  border-radius: 10px;
+  margin-bottom: 15px;
+  border: 1px solid var(--verde);
+  font-size: 14px;
+}
+.mensagem.falha {
+  background: var(--rosa);
+  color: var(--vermelho);
+  border-color: var(--vermelho);
 }
 .mensagem button {
-  margin-left: auto;
+  color: inherit;
+  padding: 5px 8px;
+  min-height: 30px;
   background: transparent;
-  padding: 6px;
+  border: none;
+  margin-left: auto;
 }
 .mensagem button + button {
   margin-left: 0;
 }
-.mensagem.falha,
-/* As regras de erro distinguem ações de risco e falhas das mensagens comuns. */
-.perigo {
-  color: #a33132;
-  background: #fff0f1;
-}
-.mensagem.falha {
-  border-color: #eab4b8;
-}
-/* Os selos destacam informações curtas, como a situação de uma vaga. */
-.selo {
-  font-weight: 650;
-  font-size: 0.78rem;
-  background: var(--claro);
-  color: #1250a1;
-  border-radius: 30px;
-  padding: 6px 11px;
-}
-.verde {
-  background: #ddf8f1;
-  color: #046658;
-}
-.atencao,
-.avisos button,
-.motivo {
-  background: #fff3dc;
-  color: #865219;
-}
-/* O avatar reserva um espaço regular para identificar visualmente a empresa. */
-.avatar {
+/* Indicadores com descrição no painel e versão horizontal em Sites e Histórico. */
+.metricas {
   display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  background: var(--claro);
-  color: var(--azul);
-  border-radius: 13px;
-  font-size: 1.12rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: var(--intervalo);
 }
-/* Uma lista vazia usa um único bloco com orientação para o próximo passo. */
-.vazio {
-  text-align: center;
-  color: var(--secundario);
-  padding: 38px 14px;
+.metricas button {
+  display: block;
+  width: 100%;
+  padding: 20px;
 }
-/* Em telas estreitas, botões e campos mudam de tamanho para caber na largura disponível. */
-@media (max-width: 600px) {
-  .abas {
-    gap: 4px;
+js-indicador {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 4px;
+  align-items: center;
+  min-width: 0;
+  font-weight: 500;
+}
+js-indicador .simbolo {
+  grid-area: 1/2;
+  width: 38px;
+  height: 38px;
+}
+.nome-indicador {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--suave);
+}
+js-indicador strong {
+  font-size: 32px;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  margin-top: 3px;
+}
+js-indicador small,
+js-indicador strong {
+  grid-column: 1/-1;
+}
+.metricas.compactas {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.compactas js-indicador {
+  grid-template-columns: auto 1fr;
+  gap: 1px 14px;
+  padding: 17px 19px;
+}
+.compactas .simbolo {
+  grid-area: 1/1/3/2;
+}
+.compactas strong {
+  grid-area: 1/2;
+  margin: 0;
+  font-size: 24px;
+}
+.compactas .nome-indicador {
+  font-size: 13px;
+  font-weight: 450;
+}
+/* A tabela curta do painel e a tabela detalhada do histórico compartilham a mesma base. */
+.tabela {
+  padding: 0;
+  overflow: hidden;
+}
+.tabela > .linha {
+  padding: 18px 21px;
+}
+table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13.5px;
+}
+th,
+td {
+  padding: 13px 17px;
+  border-top: 1px solid var(--borda);
+  vertical-align: middle;
+}
+th {
+  color: var(--suave);
+  background: var(--neutro);
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding-block: 11px;
+  font-weight: 650;
+}
+td small {
+  display: block;
+  font-size: 12px;
+}
+td button,
+.site .acoes button,
+.vaga .acoes button,
+.vaga .botao {
+  font-size: 13px;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  --icone: 15px;
+  gap: 7px;
+}
+@media (max-width: 1160px) {
+  .metricas {
+    gap: 12px;
   }
-  .abas button {
-    padding: 10px;
+  .metricas button {
+    padding: 15px;
   }
-  .acoes > * {
-    flex: 1 1 150px;
+  .nome-indicador {
+    font-size: 13px;
   }
-  .campos {
-    grid-template-columns: 1fr;
+  js-indicador .simbolo {
+    width: 32px;
+    height: 32px;
+    --icone: 17px;
   }
-  .escolhas {
-    grid-template-columns: 1fr 1fr;
+  th,
+  td {
+    padding: 11px 12px;
   }
-  .estados {
-    grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 860px) {
+  .metricas:not(.compactas) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .opcao {
-    font-size: 0.81rem;
-    padding: 9px;
+  .compactas js-indicador {
+    padding: 14px;
+    gap: 3px 8px;
+  }
+  .cartao:not(.tabela) {
+    padding: 17px;
+  }
+}
+@media (max-width: 650px) {
+  .titulo {
+    flex-wrap: wrap;
+    gap: 13px;
+    margin-bottom: 18px;
+  }
+  .titulo p {
+    font-size: 14px;
+  }
+  .titulo > button,
+  .titulo > js-busca-agora,
+  .titulo > js-busca-agora button {
+    width: 100%;
+  }
+  .dupla {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metricas {
+    gap: 9px;
+  }
+  .metricas .cartao {
+    padding: 13px;
+  }
+  js-indicador {
     gap: 6px;
   }
+  .nome-indicador {
+    font-size: 12px;
+  }
+  js-indicador strong {
+    font-size: 27px;
+  }
+  .metricas small {
+    font-size: 11.5px;
+  }
+  js-indicador .simbolo {
+    width: 28px;
+    height: 28px;
+    --icone: 16px;
+    border-radius: 7px;
+  }
+  .compactas js-indicador {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    align-content: start;
+    padding: 11px;
+  }
+  .compactas .simbolo,
+  .compactas strong {
+    grid-area: auto;
+  }
+  .compactas .nome-indicador {
+    font-size: 12px;
+    grid-row: 3;
+  }
+  .compactas strong {
+    font-size: 21px;
+    grid-row: 2;
+  }
+  .tabela > .linha {
+    padding: 16px;
+  }
+  th,
+  td {
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+  th {
+    font-size: 10px;
+  }
   .mensagem {
-    flex-wrap: wrap;
+    top: 67px;
+    font-size: 13px;
+    gap: 5px;
+  }
+}
+@media (max-width: 405px) {
+  .metricas:not(.compactas) js-indicador .simbolo {
+    grid-area: 1/1;
+  }
+  .metricas:not(.compactas) .nome-indicador {
+    grid-column: 1/-1;
+  }
+  .compactas {
+    gap: 6px;
+  }
+  .compactas js-indicador {
+    padding: 9px;
+  }
+  .paginacao {
+    gap: 8px;
+  }
+  .paginacao button {
+    padding-inline: 10px;
   }
 }

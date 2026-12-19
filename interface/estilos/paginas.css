@@ -1,260 +1,717 @@
-/* Painel e ações rápidas. */
-/* Os três grupos usam grade. Cada grupo define abaixo quantas colunas precisa. */
-.metricas,
-.dupla,
+/* Painel. A coluna de atividade se adapta à altura dos dois cartões de acompanhamento. */
+.resumo-painel,
+.recentes,
+.avisos,
 .sites {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--intervalo);
+  grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr);
 }
-.metricas {
-  margin-bottom: 18px;
+.resumo-painel,
+.avisos {
+  margin-bottom: var(--intervalo);
 }
-/* Cada indicador também é um botão que leva à lista correspondente. */
-.metricas button {
-  display: block;
-  text-align: left;
-  color: var(--secundario);
-  padding: 20px;
-  font-weight: 600;
-}
-.metricas button:hover:not(:disabled) {
-  background: white;
-  border-color: #9bc6fd;
-  box-shadow: 0 6px 22px #1256b410;
-}
-.metricas strong {
-  display: block;
-  color: var(--texto);
-  font-size: 2.1rem;
-  letter-spacing: -0.045em;
-  margin: 14px 0 2px;
-}
-.metricas small {
-  font-weight: 400;
-}
-/* A base dos ícones é compartilhada. nth-child escolhe uma cor pela posição do indicador. */
-.metricas js-icone {
-  float: right;
-  color: var(--azul);
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--claro);
+.evolucao {
+  grid-row: span 2;
+  min-height: 280px;
   display: grid;
-  place-items: center;
 }
-.metricas button:nth-child(2) js-icone {
-  color: var(--verde);
-  background: #def8f4;
+.evolucao .linha {
+  align-items: flex-start;
 }
-.metricas button:nth-child(3) js-icone {
-  color: #7457ce;
-  background: #f0ecff;
+.numero {
+  font-size: 29px;
+  letter-spacing: -0.045em;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-top: 12px;
 }
-.metricas button:nth-child(4) js-icone {
-  color: #b35b04;
-  background: #fff0df;
+.numero small {
+  font-weight: 400;
+  letter-spacing: normal;
+  margin-left: 5px;
 }
-/* Duas colunas de largura igual permitem comparar os cartões lado a lado. */
-.dupla {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+js-grafico-buscas {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
-/* Este cartão destaca o horário da próxima execução automática. */
+.grafico {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 130px;
+  margin: 34px 3px 32px 33px;
+}
+.guia {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid var(--borda);
+}
+.guia span {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 0;
+  transform: translateY(-50%);
+  color: var(--suave);
+  font-size: 11px;
+}
+.coluna {
+  display: flex;
+  position: relative;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+}
+.barra {
+  background: #8aaff5;
+  width: min(55%, 77px);
+  border-radius: 7px 7px 0 0;
+  position: relative;
+}
+.barra.destaque {
+  background: var(--acao);
+}
+.escuro .barra.destaque {
+  background: #74a7ff;
+}
+.barra b,
+.coluna > span {
+  width: 100%;
+  position: absolute;
+  text-align: center;
+  left: 0;
+  font-size: 12px;
+  bottom: calc(100% + 4px);
+}
+.coluna > span {
+  top: calc(100% + 9px);
+  color: var(--suave);
+  bottom: auto;
+  font-size: 11px;
+  line-height: 1.3;
+}
 .proxima {
-  background:
-    radial-gradient(circle at 94% 94%, #12d5cc 0 5px, transparent 6px),
-    repeating-radial-gradient(circle at 94% 94%, transparent 0 37px, #ffffff18 38px 39px),
-    linear-gradient(110deg, #0748ac, #086ad6);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   color: white;
+  background: linear-gradient(125deg, #154fd0, #176de9 68%, #1385d4);
   border: 0;
 }
-.proxima .legenda {
-  color: #a4fff7;
+.proxima::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: repeating-radial-gradient(
+    circle at 104% 50%,
+    transparent 0 24px,
+    #ffffff1c 25px,
+    transparent 26px 27px
+  );
+  mask-image: linear-gradient(90deg, transparent 54%, black);
+}
+.proxima strong {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  --icone: 15px;
 }
 .proxima h2 {
-  font-size: clamp(1.55rem, 2.7vw, 2.05rem);
-  margin-top: 20px;
+  font-size: 25px;
+  margin: 9px 0 1px;
 }
-.proxima p,
+.proxima small {
+  display: block;
+  color: #f0f7ff;
+}
 .proxima button {
+  margin-top: 13px;
+  background: #ffffff24;
+  border: 1px solid #ffffff28;
   color: white;
+  font-size: 13px;
+  min-height: 34px;
+  padding: 7px 12px;
 }
-/* O elemento progress representa a parcela de tarefas concluídas na busca. */
+.proxima button:hover:not(:disabled) {
+  background: #ffffff38;
+}
+.ultima {
+  padding: 16px 20px;
+}
+.ultima .numero {
+  font-size: 24px;
+}
+.ultima p {
+  margin-top: 12px;
+}
+.ultima .linha {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ultima small {
+  font-size: 12px;
+}
+.ultima .ligacao {
+  font-size: 13px;
+}
 progress {
+  display: block;
   width: 100%;
-  accent-color: #00867a;
-  height: 12px;
-  margin: 2px 0 8px;
+  height: 7px;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 12px 0 4px;
+  background: var(--neutro);
+  accent-color: var(--verde);
 }
-/* A prévia do painel e o cartão completo alinham o avatar com os dados da vaga. */
+progress::-webkit-progress-bar {
+  background: var(--neutro);
+}
+progress::-webkit-progress-value {
+  background: #12ab91;
+  border-radius: 8px;
+}
+progress::-moz-progress-bar {
+  background: #12ab91;
+}
+.avisos {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.avisos button {
+  justify-content: flex-start;
+  padding: 13px 16px;
+  gap: 13px;
+}
+.avisos button:only-child {
+  grid-column: 1/-1;
+}
+.avisos button > js-icone {
+  margin-left: auto;
+  color: var(--suave);
+}
+.avisos small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.recentes {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+.recentes td strong {
+  color: var(--azul);
+}
+.recentes .linha {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.recentes .vazio {
+  min-height: 185px;
+}
 .previa,
 .identidade {
   display: flex;
+  gap: 12px;
   align-items: center;
-  gap: 14px;
 }
 .previa {
-  padding: 16px 0;
-  border-top: 1px solid var(--borda);
-  color: var(--texto);
+  padding: 14px 0;
   text-decoration: none;
+  color: var(--texto);
+  font-size: 14px;
+  border-bottom: 1px solid var(--borda);
 }
-.previa:hover {
+.previa:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.previa div,
+.identidade div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.previa small {
+  display: block;
+  font-size: 12px;
+}
+.previa js-icone {
+  color: var(--suave);
+}
+/* Vagas. Os critérios avançados usam a mesma grade e podem ser recolhidos. */
+.abas {
+  display: flex;
+  border-bottom: 1px solid var(--borda);
+  gap: 22px;
+  margin-bottom: 20px;
+}
+.abas button {
+  border: none;
+  border-radius: 0;
+  padding: 9px 3px 12px;
+  background: transparent;
+  color: var(--suave);
+  font-weight: 550;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.abas button.ativo {
   color: var(--azul);
+  border-bottom-color: var(--azul);
 }
-.previa div {
+.filtros {
+  padding: 17px 20px 20px;
+}
+.alternar-filtros {
+  background: transparent;
+  border: 0;
+  font-size: inherit;
+  color: inherit;
+  padding: 0;
+  min-height: 30px;
+  text-align: left;
+  font-weight: inherit;
+}
+.alternar-filtros .indicacao {
+  --icone: 13px;
+  color: var(--suave);
+}
+.alternar-filtros[aria-expanded='true'] .indicacao {
+  transform: rotate(90deg);
+}
+.filtros h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+.filtros .campos {
+  margin-top: 14px;
+}
+.principais {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) repeat(3, minmax(0, 0.85fr));
+}
+.extras {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.rodape-filtro {
+  margin-top: 15px;
+  flex-wrap: wrap;
+}
+js-cartao {
+  display: block;
+  margin-bottom: 13px;
+}
+.vaga {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 19px;
+}
+.dados-vaga {
   flex: 1;
   min-width: 0;
 }
-.previa:last-child {
-  padding-bottom: 0;
+.vaga .acoes {
+  display: grid;
+  min-width: 134px;
 }
-.previa js-icone {
-  color: var(--azul);
+.vaga .identidade small {
+  display: block;
+  text-transform: uppercase;
+  font-size: 11.5px;
+  margin-bottom: 3px;
 }
-.identidade {
-  align-items: flex-start;
+.vaga .local {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  --icone: 14px;
 }
-.identidade h2 {
-  margin: 5px 0;
-}
-.local,
-/* Limitamos a altura de endereços longos para que uma URL não domine o cartão. */
-.endereco {
-  font-size: 0.87rem;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-/* As etiquetas agrupam os atributos reconhecidos no anúncio. */
 .etiquetas {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-  margin: 15px 0;
+  margin: 12px 0;
 }
-.motivo {
-  padding: 10px 14px;
-  border-radius: 10px;
+.vaga .motivo {
+  margin-bottom: 11px;
 }
-/* A página Sites reserva uma coluna para o cadastro e outra maior para a lista. */
+.vaga details,
+.site details {
+  margin-top: 9px;
+  font-size: 13px;
+  color: var(--suave);
+}
+js-cartao:nth-of-type(3n + 2) .avatar {
+  background: var(--lilas);
+  color: var(--roxo);
+}
+js-cartao:nth-of-type(3n) .avatar {
+  background: var(--menta);
+  color: var(--verde);
+}
+/* Sites. O formulário permanece ao lado da lista enquanto houver espaço. */
 .sites {
-  grid-template-columns: minmax(245px, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1.8fr) minmax(274px, 1fr);
   align-items: start;
 }
-.sites .campos {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+.sites > div {
+  min-width: 0;
 }
-/* A separação visual ajuda a distinguir os resultados de cada fonte na mesma busca. */
-.tarefa {
-  border-top: 1px solid var(--borda);
+.nota {
+  margin-bottom: 12px;
+}
+.cadastro {
+  display: grid;
+  gap: 18px;
+  position: sticky;
+  top: 90px;
+}
+.cadastro p,
+.endereco,
+.site small {
+  font-size: 13px;
+}
+.pesquisa-site {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 18px;
+}
+.site {
+  margin-bottom: 13px;
+  padding: 18px;
+}
+.site .identidade {
+  margin-bottom: 12px;
+}
+.site .acoes,
+.site .motivo {
   margin-top: 12px;
-  padding-top: 12px;
 }
-/* A área de salvamento acompanha a rolagem quando há mudanças nas preferências. */
+.site .endereco {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.site .acoes {
+  gap: 8px;
+}
+.site .simbolo {
+  width: 44px;
+  height: 44px;
+}
+.site summary {
+  font-size: 12.5px;
+}
+/* Histórico. A linha que contém o detalhe ocupa toda a largura da tabela. */
+.data-busca {
+  margin-bottom: var(--intervalo);
+  align-items: flex-end;
+}
+.detalhes td {
+  background: var(--neutro);
+}
+.tarefa {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--campo);
+}
+.tarefa .linha {
+  flex-wrap: wrap;
+}
+/* Preferências. O próprio checkbox fornece o estado visual de cada escolha. */
+.preferencias fieldset {
+  display: grid;
+  gap: var(--intervalo);
+  grid-template-columns: minmax(0, 1fr);
+}
+.preferencias .cartao {
+  padding: 22px;
+}
+.preferencias .cartao h2 + p {
+  margin: 5px 0 17px;
+}
+.escolhas {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 14px;
+}
+.escolhas.niveis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.escolhas.estados {
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 9px;
+}
+.preferencias .opcao {
+  min-height: 48px;
+  border-radius: 9px;
+  border: 1px solid var(--borda);
+  padding: 11px 14px;
+  font-size: 14px;
+}
+.preferencias .opcao:has(:checked) {
+  background: var(--celeste);
+  border-color: color-mix(in srgb, var(--azul) 32%, var(--borda));
+  color: var(--azul);
+  font-weight: 600;
+}
+.preferencias .opcao:focus-within {
+  border-color: var(--azul);
+}
+.preferencias .cartao > .opcao,
+.preferencias .cartao > .campos,
+.preferencias .cartao > button,
+.preferencias .cartao > p,
+.preferencias .cartao > label {
+  margin-top: 13px;
+}
+.preferencias .cartao > small {
+  display: block;
+  margin-top: 8px;
+}
+.preferencias .cartao > button {
+  margin-right: 9px;
+}
+.preferencias .cartao.linha > button {
+  margin: 0;
+}
+.preferencias .cartao > p {
+  font-size: 13.5px;
+}
 .salvar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 14px;
+  padding-top: 18px;
+}
+.salvar.alterada {
   position: sticky;
   bottom: 12px;
-  box-shadow: 0 6px 22px #1939611a;
-  padding: 12px 16px;
+  background: var(--papel);
   border: 1px solid var(--borda);
-  background: white;
-  border-radius: 16px;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px #16273d15;
+  margin-top: 15px;
+  padding: 12px;
 }
-/* Com menos largura, a grade do painel e o cadastro de sites precisam de menos colunas. */
-@media (max-width: 1140px) {
-  .metricas {
+@media (max-width: 1190px) {
+  .pesquisa-site {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .sites {
-    grid-template-columns: 1fr;
+  .principais,
+  .extras {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .consultas td,
+  .consultas th {
+    padding-inline: 8px;
   }
 }
-/* No celular, a área de salvar precisa deixar espaço para a navegação inferior. */
-@media (max-width: 800px) {
-  .salvar {
-    bottom: calc(78px + env(safe-area-inset-bottom));
+@media (max-width: 980px) {
+  .salvar.alterada {
+    bottom: calc(72px + env(safe-area-inset-bottom));
   }
-  .dupla {
-    grid-template-columns: 1fr;
-    gap: 0;
+  .cadastro {
+    top: 77px;
   }
 }
-/* Nas menores telas, compactamos indicadores e prévias para evitar rolagem lateral. */
-@media (max-width: 550px) {
-  .metricas {
-    gap: 9px;
+@media (max-width: 850px) {
+  .sites,
+  .recentes {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .metricas button {
-    padding: 14px;
-    font-size: 0.82rem;
+  .cadastro {
+    position: static;
   }
-  .metricas js-icone {
-    float: none;
-    margin-bottom: 10px;
+  .resumo-painel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .metricas strong {
-    margin: 6px 0;
+  .evolucao {
+    grid-column: 1/-1;
+    grid-row: auto;
   }
-  .metricas small {
-    font-size: 0.75rem;
+  .escolhas.niveis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .salvar button,
-  .titulo > button {
+  .consultas table,
+  .consultas tbody,
+  .consultas .detalhes,
+  .consultas .detalhes td {
+    display: block;
+  }
+  .consultas thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .registro {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 16px 10px;
+    border-top: 1px solid var(--borda);
+    padding: 15px;
+  }
+  .registro td {
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+  }
+  .registro td::before {
+    display: block;
+    content: attr(data-nome);
+    font-size: 11px;
+    color: var(--suave);
+    margin-bottom: 4px;
+  }
+  .registro td:last-child button {
     width: 100%;
   }
-  .previa {
+}
+@media (max-width: 650px) {
+  .resumo-painel,
+  .avisos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grafico {
+    margin-left: 26px;
+  }
+  .registro {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .principais,
+  .extras,
+  .escolhas:not(.estados) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .principais label:first-child {
+    grid-column: span 2;
+  }
+  .abas {
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .abas button {
+    font-size: 12.5px;
+    padding: 8px 1px;
+  }
+  .filtros h2 {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .filtros .linha {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .filtros .linha .ligacao {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .site .acoes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .site .acoes button:only-child {
+    grid-column: 1/-1;
+  }
+  .rodape-filtro .acoes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
     gap: 8px;
+  }
+  .rodape-filtro button {
+    padding: 8px 4px;
+    font-size: 13px;
+  }
+  .vaga {
+    display: block;
+  }
+  .vaga .acoes {
+    margin-top: 15px;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .vaga .acoes > :only-child {
+    grid-column: 1/-1;
+  }
+  .vaga .acoes button,
+  .vaga .botao,
+  .site .acoes button {
+    min-height: 41px;
+    padding-inline: 6px;
+  }
+  .site .identidade {
+    flex-wrap: wrap;
+  }
+  .site .identidade div {
+    min-width: 100px;
+  }
+  .data-busca {
+    gap: 8px;
+  }
+  .data-busca label {
+    flex: 1 0 135px;
+  }
+  .preferencias .opcao {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .preferencias .linha {
+    flex-wrap: wrap;
+  }
+  .preferencias .cartao > button {
+    width: 100%;
+    margin-right: 0;
+  }
+  .salvar {
+    flex-wrap: wrap;
+  }
+  .salvar button {
+    width: 100%;
+  }
+}
+@media (max-width: 369px) {
+  .preferencias .campos,
+  .escolhas:not(.estados) {
+    grid-template-columns: 1fr;
+  }
+  .abas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .grafico {
+    margin-bottom: 40px;
+  }
+  .coluna > span {
+    font-size: 10px;
+  }
+  .tabela > .linha {
+    gap: 6px;
+    flex-wrap: wrap;
   }
   .previa .avatar {
     display: none;
   }
-}
-
-/* O painel de filtros usa details. O atributo open distingue o estado expandido. */
-.filtros {
-  margin: 0 0 18px;
-  padding-block: 8px;
-}
-.filtros > summary {
-  color: var(--texto);
-  font-size: 1rem;
-}
-.filtros[open] {
-  padding-bottom: 20px;
-}
-/* Sem alterações pendentes, a barra de salvar volta à posição normal do formulário. */
-.salvar:not(.alterada) {
-  position: static;
-}
-/* Em telas pequenas, as abas ficam em duas colunas e o botão de salvar ganha espaço. */
-@media (max-width: 550px) {
-  .abas {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
+  .rodape-filtro button js-icone {
+    display: none;
   }
-  .abas button:not(.ativo) {
-    background: #e8eff8;
+  .principais,
+  .extras {
+    grid-template-columns: 1fr;
   }
-  .salvar.alterada {
-    padding: 7px;
-    gap: 4px;
-  }
-  .salvar.alterada small {
-    font-size: 0.75rem;
-  }
-  .salvar.alterada button {
-    width: auto;
-    font-size: 0.82rem;
-    padding: 9px;
-  }
-  .titulo {
-    gap: 8px;
-  }
-  .titulo p {
-    margin-bottom: 5px;
+  .principais label:first-child {
+    grid-column: auto;
   }
 }

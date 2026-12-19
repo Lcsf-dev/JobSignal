@@ -1,238 +1,335 @@
-/* No Angular, :host representa a tag do componente. A largura do menu também define o recuo do conteúdo. */
+/* A largura da barra fixa é também o recuo da área de trabalho. */
 :host {
   display: block;
-  --lateral: 238px;
+  min-height: 100dvh;
+  color: var(--texto);
+  background: var(--fundo);
+  --lateral: 246px;
+  --margem: 32px;
+  --marinho: #101e33;
 }
-/* Enquanto a sessão é recuperada, centralizamos a mensagem de espera. */
-.central {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
+:host(.escuro) {
+  --marinho: #0a1423;
 }
-/* A tela de acesso separa o formulário da ilustração em telas grandes. */
-.acesso {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  min-height: 100vh;
+.movel {
+  display: none;
 }
-.acesso section {
-  margin: auto;
-  width: min(460px, 87%);
-  padding: 34px 0;
-}
-.acesso img {
-  margin-bottom: 56px;
-}
-.acesso p {
-  font-size: 1.05rem;
-  margin: 20px 0;
-}
-/* O formulário reúne a chave e a ação de entrada no mesmo bloco. */
-.acesso form {
-  margin: 34px 0 18px;
-}
-.acesso .primario {
-  width: 100%;
-  height: 48px;
-}
-/* A ilustração ocupa o espaço ao lado do formulário. */
-.arte {
-  background: radial-gradient(circle at 50% 50%, #147ceb, #0547b0 60%, #052867);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-/* A unidade vw acompanha a largura da janela. Medidas iguais mantêm o radar quadrado antes de arredondar. */
-.radar {
-  width: 24vw;
-  height: 24vw;
-  border: 1px solid #ffffff55;
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 6vw #ffffff0e,
-    0 0 0 calc(6vw + 1px) #ffffff27,
-    0 0 0 12vw #ffffff0e,
-    0 0 0 calc(12vw + 1px) #ffffff27;
-  background: conic-gradient(from 44deg, transparent 75%, #13d8ce80);
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-.radar i,
-/* Os elementos virtuais before e after desenham detalhes sem acrescentar tags ao HTML. */
-.radar:after,
-.radar:before {
-  content: '';
-  display: block;
-  background: #5dfff2;
-  width: 1.3vw;
-  height: 1.3vw;
-  border-radius: 50%;
-  box-shadow: 0 0 25px #5dfff2;
-}
-.radar:after,
-.radar:before {
-  position: absolute;
-  top: 14%;
-  left: 13%;
-}
-.radar:before {
-  top: 102%;
-  left: 103%;
-}
-/* O menu lateral usa a largura definida em :host para reservar seu espaço. */
 aside {
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--lateral);
-  background: white;
-  border-right: 1px solid var(--borda);
+  background: var(--marinho);
+  color: white;
   display: flex;
   flex-direction: column;
-  padding: 22px 14px;
   overflow-y: auto;
-  z-index: 6;
+  padding: 25px 15px 17px;
+  z-index: 15;
+  --icone: 17px;
 }
-aside img {
-  margin: 0 10px 8px;
+aside .linha {
+  padding: 0 9px;
+}
+.marca {
+  display: inline-block;
+  position: relative;
+  line-height: 0;
+}
+.marca img {
+  max-width: 100%;
+  height: auto;
+}
+/* Sobre o fundo marinho, clareamos apenas a parte escura do arquivo original. */
+aside .marca img,
+:host(.escuro) .acesso .marca img {
+  filter: brightness(1.55);
+}
+aside .marca::after,
+:host(.escuro) .acesso .marca::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: center/contain no-repeat url('/imagens/identidade-visual/logotipo.webp');
+  filter: brightness(0) invert(1);
+  clip-path: inset(0 49% 0 23.5%);
+}
+.espaco {
+  margin: 24px 4px 12px;
+  padding: 11px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: #ffffff09;
+  border: 1px solid #ffffff14;
+  border-radius: 12px;
+}
+.espaco .simbolo {
+  width: 35px;
+  height: 35px;
+  color: #81bbff;
+  background: #233c5c;
+  border-radius: 9px;
+  --icone: 19px;
+}
+aside small,
+aside strong {
+  display: block;
+  font-size: 12.5px;
+}
+aside small {
+  color: #b2bfd2;
 }
 aside nav {
   display: grid;
-  gap: 5px;
+  gap: 3px;
+  padding-bottom: 22px;
 }
-aside .legenda {
-  margin: 24px 14px 6px;
-  color: var(--secundario);
-  font-size: 0.65rem;
+aside .legenda,
+.acesso .legenda {
+  color: #95aacc;
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 1.1px;
+  font-weight: 650;
+  padding: 25px 12px 6px;
 }
-/* O menu lateral e a barra de celular compartilham o alinhamento dos botões. */
-aside button,
-.inferior button {
-  background: none;
+aside button {
+  background: transparent;
+  color: #bfccdf;
   justify-content: flex-start;
-  color: var(--secundario);
-  gap: 12px;
+  min-height: 42px;
+  border: 0;
+  gap: 13px;
+  font-weight: 500;
+  padding-inline: 12px;
 }
-/* O atributo de acessibilidade que identifica a página atual também ativa o destaque visual. */
-button[aria-current='page'] {
-  color: var(--azul);
-  background: var(--claro);
+aside button:hover:not(:disabled) {
+  color: white;
+  background: #ffffff14;
 }
-.sair {
+aside button[aria-current],
+aside button[aria-current]:hover:not(:disabled) {
+  color: white;
+  background: #2562c5;
+  font-weight: 600;
+  box-shadow: 0 3px 7px #040e2321;
+}
+.monitoramento {
   margin-top: auto;
+  padding: 14px 12px 9px 28px;
+  border-top: 1px solid #ffffff16;
+  position: relative;
 }
-/* O recuo evita que o menu fixo cubra o conteúdo da página. */
+.monitoramento::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  left: 11px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #26c6aa;
+  box-shadow: 0 0 0 4px #26c6aa1a;
+}
+.monitoramento.pausado::before {
+  background: #edb653;
+  box-shadow: none;
+}
 .corpo {
   margin-left: var(--lateral);
 }
-/* O cabeçalho alinha a navegação, o andamento da busca e a ação de atualizar. */
 header {
   height: 70px;
-  border-bottom: 1px solid var(--borda);
   display: flex;
   align-items: center;
-  padding: 0 4%;
-  gap: 12px;
-  background: white;
-  color: var(--secundario);
-  font-size: 0.89rem;
+  gap: 11px;
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  background: var(--papel);
+  border-bottom: 1px solid var(--borda);
+  padding: 0 var(--margem);
+  font-size: 14px;
 }
-header button:last-child {
-  margin-left: auto;
-  padding: 10px;
+.caminho {
+  color: var(--suave);
 }
-header .andamento {
-  margin-left: auto;
+.caminho span {
+  margin-left: 10px;
+  opacity: 0.65;
 }
-header .andamento + button {
-  margin-left: 0;
+.aba-atual {
+  margin-right: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-/* A área principal concentra o conteúdo da aba selecionada. */
-.corpo main {
-  padding: 32px 4%;
-  max-width: 1450px;
+.andamento {
+  border: none;
+  background: var(--menta);
+  color: var(--verde);
+  font-size: 13px;
+  min-height: 30px;
+}
+.perfil {
+  border: none;
+  border-radius: 50%;
+  margin-left: 12px;
+  min-height: 36px;
+  width: 36px;
+  padding: 0;
+  background: var(--celeste);
+  color: var(--azul);
+  position: relative;
+}
+.perfil::before {
+  position: absolute;
+  content: '';
+  left: -12px;
+  height: 26px;
+  border-left: 1px solid var(--borda);
+}
+header button {
+  flex: none;
+}
+#conteudo {
+  max-width: 1680px;
+  padding: 30px var(--margem) 0;
   margin: auto;
   outline: none;
 }
 footer {
   text-align: center;
-  font-size: 0.8rem;
-  color: var(--secundario);
-  padding: 22px;
+  color: var(--suave);
+  font-size: 12px;
+  padding: 34px 10px 24px;
 }
-/* Os controles exclusivos de celular começam ocultos. */
-.movel {
-  display: none;
+footer a {
+  color: inherit;
 }
-/* Em janelas de até 800 pixels, a navegação passa para a parte inferior. */
-@media (max-width: 800px) {
+.central,
+.acesso {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 25px;
+}
+.acesso {
+  background: radial-gradient(circle at 50% 20%, var(--celeste), transparent 65%), var(--fundo);
+}
+.acesso section {
+  max-width: 455px;
+  width: 100%;
+  padding: clamp(24px, 5vw, 42px);
+  border: 1px solid var(--borda);
+  background: var(--papel);
+  border-radius: 20px;
+  box-shadow: 0 16px 60px #1322370e;
+}
+.acesso .legenda {
+  padding: 22px 0 9px;
+  color: var(--azul);
+}
+.acesso h1 span {
+  color: var(--azul);
+}
+.acesso p {
+  margin: 12px 0;
+}
+.acesso form {
+  display: grid;
+  gap: 18px;
+  margin: 26px 0 14px;
+}
+.tema-acesso {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+@media (max-width: 1170px) {
+  :host {
+    --lateral: 221px;
+    --margem: 22px;
+  }
+  aside {
+    padding-inline: 10px;
+  }
+}
+/* No tablet, o menu vira gaveta. Os principais atalhos continuam ao alcance no rodapé. */
+@media (max-width: 980px) {
+  :host {
+    --lateral: 268px;
+  }
   .movel {
-    display: flex;
+    display: inline-flex;
   }
-  aside,
-  .caminho,
-  .arte {
+  aside {
     display: none;
+    padding: 18px 12px;
   }
-  /* A classe aberta, definida no HTML, traz o menu lateral de volta sobre a página. */
   aside.aberta {
     display: flex;
-    width: min(94%, 320px);
   }
   .fechar {
-    position: absolute;
-    right: 12px;
-    top: 28px;
+    padding: 8px;
   }
-  /* O fundo ocupa a tela para captar o clique que fecha o menu. */
+  .corpo {
+    margin: 0;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  header {
+    height: 61px;
+  }
+  #conteudo {
+    padding-top: 22px;
+  }
   .fundo {
     position: fixed;
     inset: 0;
-    background: #0e254970;
+    z-index: 14;
+    background: #04122588 !important;
+    border: 0;
     border-radius: 0;
-    z-index: 5;
   }
-  /* Sem menu lateral permanente, o conteúdo pode usar toda a largura. */
-  .corpo {
-    margin: 0;
-  }
-  header {
-    height: 62px;
-    gap: 6px;
-  }
-  header button {
-    font-size: 0.77rem;
-    padding: 6px;
-  }
-  .corpo main {
-    padding: 24px 16px;
-  }
-  .acesso {
-    grid-template-columns: 1fr;
-  }
-  footer {
-    padding-bottom: calc(100px + env(safe-area-inset-bottom));
-  }
-  /* A posição fixa mantém os atalhos ao alcance mesmo ao rolar a lista. */
   .inferior {
     position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 4;
-    background: white;
-    box-shadow: 0 -4px 18px #1939610c;
-    border-top: 1px solid var(--borda);
+    inset: auto 0 0;
+    z-index: 10;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: var(--papel);
+    border-top: 1px solid var(--borda);
   }
   .inferior button {
-    display: grid;
-    justify-content: center;
-    justify-items: center;
-    gap: 3px;
     flex: 1;
-    font-size: 0.74rem;
-    padding: 8px 1px;
-    min-width: 0;
+    flex-direction: column;
+    padding: 5px 0;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    min-height: 50px;
+    background: transparent;
+    border: 0;
+    color: var(--suave);
+  }
+  .inferior button[aria-current] {
+    color: var(--azul);
+    background: var(--celeste);
+  }
+}
+@media (max-width: 620px) {
+  :host {
+    --margem: 15px;
+  }
+  header {
+    gap: 7px;
+  }
+  .caminho,
+  .andamento,
+  .perfil {
+    display: none;
+  }
+  .acesso {
+    padding: 68px 15px 25px;
   }
 }

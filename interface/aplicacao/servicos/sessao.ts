@@ -98,7 +98,8 @@ export class Sessao {
     if (aba === this.aba() && filtros) this.revisao.update((n) => n + 1);
     this.aba.set(aba);
     window.scrollTo({ top: 0 });
-    document.getElementById('conteudo')?.focus();
+    // O cabeçalho é fixo. Receber foco não deve deslocar o título para trás dele.
+    document.getElementById('conteudo')?.focus({ preventScroll: true });
   }
   // Acompanhar apenas o resumo diminui o número de chamadas durante uma busca.
   async resumo() {

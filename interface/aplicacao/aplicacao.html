@@ -4,8 +4,18 @@
 } @else if (!sessao.estado()) {
   <!-- Sem uma sessão válida, o visitante vê apenas o formulário de acesso. -->
   <main class="acesso">
+    <button
+      class="quadrado tema-acesso"
+      type="button"
+      (click)="alternarTema()"
+      [attr.aria-label]="escuro() ? 'Ativar tema claro' : 'Ativar tema escuro'"
+    >
+      <js-icone [nome]="escuro() ? 'sol' : 'lua'" />
+    </button>
     <section>
-      <img src="/imagens/identidade-visual/logotipo.webp" alt="JobSignal" width="218" />
+      <div class="marca">
+        <img src="/imagens/identidade-visual/logotipo.webp" alt="JobSignal" width="218" />
+      </div>
       <div class="legenda">Seu radar de oportunidades</div>
       <h1>Encontre sua próxima oportunidade<span>.</span></h1>
       <p>Reúna vagas de tecnologia, acompanhe candidaturas e receba avisos com o seu perfil.</p>
@@ -29,18 +39,22 @@
       }
       <small>A chave fica somente nesta sessão do navegador.</small>
     </section>
-    <!-- O radar é decorativo. O leitor de tela pode ignorá-lo. -->
-    <div class="arte" aria-hidden="true">
-      <div class="radar"><i></i></div>
-    </div>
   </main>
 } @else {
   <!-- Em telas pequenas, o sinal mais() controla a abertura do menu lateral. Esc fecha o menu. -->
-  <aside [class.aberta]="mais()" (keydown.escape)="mais.set(false)">
-    <img src="/imagens/identidade-visual/logotipo.webp" alt="JobSignal" width="168" />
-    <button class="movel fechar" aria-label="Fechar menu" (click)="mais.set(false)">
-      <js-icone nome="fechar" />
-    </button>
+  <aside id="menu" [class.aberta]="mais()" aria-label="Menu do JobSignal">
+    <div class="linha">
+      <div class="marca">
+        <img src="/imagens/identidade-visual/logotipo.webp" alt="JobSignal" width="167" />
+      </div>
+      <button class="movel fechar" id="fechar-menu" aria-label="Fechar menu" (click)="menu(false)">
+        <js-icone nome="fechar" />
+      </button>
+    </div>
+    <div class="espaco">
+      <span class="simbolo"><js-icone nome="radar" /></span>
+      <div><strong>Meu radar</strong><small>Espaço pessoal</small></div>
+    </div>
     <nav aria-label="Navegação principal">
       <!-- O laço cria um botão por aba. track permite ao Angular reaproveitar cada item. -->
       @for (item of sessao.menu; track item) {
@@ -48,37 +62,68 @@
           <small class="legenda">{{ item === 'painel' ? 'Meu espaço' : 'Acompanhamento' }}</small>
         }
         <button [attr.aria-current]="sessao.aba() === item ? 'page' : null" (click)="navegar(item)">
-          <js-icone [nome]="item" />{{ sessao.abas[item] }}
+          <js-icone [nome]="item" />{{
+            item === 'fontes' ? 'Sites monitorados' : sessao.abas[item]
+          }}
         </button>
       }
     </nav>
+    <!-- O indicador acompanha a pausa real da agenda configurada no servidor. -->
+    <div class="monitoramento" [class.pausado]="sessao.estado()?.configuracao?.pausado">
+      <strong
+        >Monitoramento {{ sessao.estado()?.configuracao?.pausado ? 'pausado' : 'ativo' }}</strong
+      ><small>Buscas automáticas</small>
+    </div>
     <button class="sair" (click)="sair()"><js-icone nome="sair" />Sair da sessão</button>
   </aside>
   <!-- Ao clicar fora do menu sobreposto, o usuário volta ao conteúdo. -->
   @if (mais()) {
-    <button class="fundo movel" aria-label="Fechar navegação" (click)="mais.set(false)"></button>
+    <button class="fundo movel" aria-label="Fechar navegação" (click)="menu(false)"></button>
   }
-  <div class="corpo">
+  <div class="corpo" [attr.inert]="mais() ? '' : null">
     <!-- O cabeçalho permanece visível ao trocar de página e acompanha o estado da busca. -->
     <header>
-      <img
-        class="movel"
-        src="/imagens/identidade-visual/logotipo.webp"
-        alt="JobSignal"
-        width="137"
-      /><span class="caminho"
-        >JobSignal　/　<strong>{{ sessao.abas[sessao.aba()] }}</strong></span
+      <button
+        id="abrir-menu"
+        class="quadrado movel"
+        aria-controls="menu"
+        aria-label="Abrir menu"
+        [attr.aria-expanded]="mais()"
+        (click)="menu(true)"
       >
+        <js-icone nome="mais" />
+      </button>
+      <span class="caminho">JobSignal <span>/</span></span
+      ><strong class="aba-atual">{{
+        sessao.aba() === 'fontes' ? 'Sites monitorados' : sessao.abas[sessao.aba()]
+      }}</strong>
       @if (sessao.estado()?.execucaoAtiva) {
         <button class="andamento" (click)="navegar('painel')">Buscando…</button>
       }
       <button
+        class="quadrado"
+        (click)="alternarTema()"
+        [title]="escuro() ? 'Ativar tema claro' : 'Ativar tema escuro'"
+        [attr.aria-label]="escuro() ? 'Ativar tema claro' : 'Ativar tema escuro'"
+      >
+        <js-icone [nome]="escuro() ? 'sol' : 'lua'" />
+      </button>
+      <button
+        class="quadrado"
         aria-label="Atualizar dados"
         title="Atualizar dados"
         [disabled]="sessao.ocupado()"
         (click)="sessao.atualizar()"
       >
         <js-icone nome="atualizar" />
+      </button>
+      <button
+        class="perfil"
+        title="Seu perfil de busca"
+        aria-label="Seu perfil de busca"
+        (click)="navegar('ajustes')"
+      >
+        <js-icone nome="pessoa" />
       </button>
     </header>
     <main id="conteudo" tabindex="-1">
@@ -130,14 +175,12 @@
     </footer>
   </div>
   <!-- No celular, a barra inferior dá acesso às ações principais e o botão Mais abre o menu. -->
-  <nav class="inferior movel" aria-label="Navegação móvel">
+  <nav [attr.inert]="mais() ? '' : null" class="inferior movel" aria-label="Navegação móvel">
     @for (item of principais; track item) {
       <button (click)="navegar(item)" [attr.aria-current]="sessao.aba() === item ? 'page' : null">
         <js-icone [nome]="item" />{{ item === 'historico' ? 'Buscas' : sessao.abas[item] }}
       </button>
     }
-    <button [attr.aria-expanded]="mais()" (click)="mais.set(!mais())">
-      <js-icone nome="mais" />Mais
-    </button>
+    <button [attr.aria-expanded]="mais()" (click)="menu(true)"><js-icone nome="mais" />Mais</button>
   </nav>
 }

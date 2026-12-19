@@ -1,25 +1,60 @@
-/* Cores e medidas compartilhadas pelas páginas. */
-/* As variáveis declaradas em :root ficam disponíveis no documento inteiro por meio de var(). */
+/* Todas as páginas usam as mesmas cores. O componente raiz troca apenas a paleta do tema. */
 :root {
-  --fundo: #f4f7fc;
-  --texto: #102947;
-  --secundario: #526983;
-  --azul: #095ed7;
-  --claro: #e9f2ff;
-  --papel: white;
-  --borda: #dfe7f1;
-  --verde: #00786f;
-  --raio: 18px;
-  font-family: Inter, 'Segoe UI', Arial, sans-serif;
-  font-size: 16px;
-  color: var(--texto);
-  background: var(--fundo);
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Arial,
+    sans-serif;
+  font-size: 15px;
+  line-height: 1.48;
+  --fundo: #f3f6fa;
+  --papel: #fff;
+  --texto: #15263a;
+  --suave: #607287;
+  --borda: #e2e8f0;
+  --campo: #dce3ec;
+  --neutro: #f1f5fa;
+  --azul: #145dd8;
+  --acao: #1764ed;
+  --celeste: #eaf1ff;
+  --verde: #06796c;
+  --menta: #e2f8f2;
+  --laranja: #945709;
+  --areia: #fff3dc;
+  --roxo: #714bc5;
+  --lilas: #f1ebfd;
+  --vermelho: #ae374a;
+  --rosa: #ffedf0;
+  --sombra: 0 2px 5px #10274306, 0 1px 2px #10274303;
+  --raio: 13px;
+  --intervalo: 18px;
 }
-/* Com border-box, a largura informada já inclui as bordas e o espaço interno. */
+js-aplicacao.escuro {
+  color-scheme: dark;
+  --fundo: #0c1727;
+  --papel: #132237;
+  --texto: #e4edf9;
+  --suave: #a9bbd1;
+  --borda: #26384d;
+  --campo: #364b64;
+  --neutro: #1b2d45;
+  --azul: #8db9ff;
+  --celeste: #1d3760;
+  --verde: #65dec9;
+  --menta: #123f41;
+  --laranja: #ffc46e;
+  --areia: #463520;
+  --roxo: #c6a8ff;
+  --lilas: #322c54;
+  --vermelho: #ff9aaa;
+  --rosa: #482837;
+  --sombra: 0 3px 8px #02061718;
+}
 * {
   box-sizing: border-box;
 }
-/* Remover os padrões do navegador evita espaços diferentes entre controles equivalentes. */
 body,
 h1,
 h2,
@@ -28,187 +63,245 @@ p,
 fieldset {
   margin: 0;
 }
+body {
+  background: var(--fundo);
+}
+html:has(js-aplicacao.escuro) {
+  background: #0c1727;
+  color-scheme: dark;
+}
 fieldset {
   min-width: 0;
-  border: 0;
   padding: 0;
+  border: 0;
 }
-/* Os títulos compartilham uma base. Cada nível ajusta o próprio tamanho logo abaixo. */
 h1,
 h2,
 h3 {
-  line-height: 1.2;
+  line-height: 1.25;
   letter-spacing: -0.035em;
-  text-wrap: balance;
 }
 h1 {
-  font-size: clamp(2rem, 3.4vw, 2.85rem);
-}
-h1 span {
-  color: #08b6b7;
+  font-size: clamp(26px, 2.4vw, 32px);
+  letter-spacing: -0.045em;
 }
 h2 {
-  font-size: 1.2rem;
+  font-size: 17px;
 }
 h3 {
-  font-size: 1rem;
-  margin-top: 22px;
+  font-size: 15px;
+  margin-top: 16px;
 }
-/* Parágrafos e textos auxiliares usam uma hierarquia visual diferente dos títulos. */
 p,
 small {
-  color: var(--secundario);
-  line-height: 1.55;
-}
-p {
-  font-size: 0.94rem;
-  margin: 9px 0;
+  color: var(--suave);
 }
 small {
-  font-size: 0.82rem;
-  display: block;
+  font-size: 13px;
+  line-height: 1.45;
 }
 a {
   color: var(--azul);
+  text-underline-offset: 3px;
+}
+a:hover {
+  text-decoration: underline;
 }
 strong,
-b {
-  font-weight: 700;
+b,
+h1,
+h2,
+h3 {
+  font-weight: 680;
 }
-/* Os controles de formulário seguem a tipografia da página. */
+p,
+small,
+h2,
+td,
+details,
+.mensagem {
+  overflow-wrap: anywhere;
+}
+:focus-visible {
+  outline: 3px solid #67a1ff;
+  outline-offset: 3px;
+}
+[hidden] {
+  display: none !important;
+}
 button,
 input,
 select {
   font: inherit;
   color: inherit;
+  min-width: 0;
 }
-/* Links com a classe botao podem ter a mesma aparência das ações do formulário. */
 button,
 .botao {
-  background: var(--claro);
-  color: #0753b9;
-  border: 0;
-  border-radius: 11px;
-  min-height: 43px;
-  padding: 11px 16px;
+  cursor: pointer;
   display: inline-flex;
+  gap: 9px;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  border: 1px solid var(--borda);
+  background: var(--papel);
+  color: var(--texto);
+  min-height: 41px;
+  padding: 9px 16px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
   text-decoration: none;
-  cursor: pointer;
-  font-size: 0.9rem;
-  font-weight: 650;
   transition:
-    background 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
     box-shadow 0.16s;
-}
-/* Uma ação desativada precisa parecer indisponível antes mesmo do clique. */
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-/* O contorno mostra qual controle receberá a próxima ação do teclado. */
-:focus-visible {
-  outline: 3px solid #0b88bd;
-  outline-offset: 3px;
 }
 button:hover:not(:disabled),
 .botao:hover {
-  background: #dceaff;
+  background: var(--neutro);
+  border-color: var(--campo);
+  text-decoration: none;
 }
-/* A ação principal usa as cores de destaque compartilhadas. */
-.primario {
-  background: var(--azul);
+button:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+.primario,
+.botao.primario {
+  background: var(--acao);
   color: white;
-  box-shadow: 0 4px 12px #115fc222;
+  border-color: transparent;
+  box-shadow: 0 3px 7px #1764ed24;
 }
 .primario:hover:not(:disabled),
 .botao.primario:hover {
-  background: #034fb9;
+  background: #1054cf;
+  border-color: transparent;
 }
-/* Um botão de ligação executa uma ação, mas tem a aparência discreta de um link. */
 button.ligacao {
+  color: var(--azul);
+  border: none;
   background: transparent;
-  padding: 5px 0;
-  min-height: 36px;
-  justify-content: flex-start;
+  padding: 4px 0;
+  min-height: 30px;
 }
 button.ligacao:hover:not(:disabled) {
   background: transparent;
   text-decoration: underline;
 }
-js-icone,
-/* Padronizar a dimensão do SVG mantém o texto alinhado aos ícones. */
-js-icone svg {
-  display: inline-block;
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
+button.secundario {
+  background: var(--celeste);
+  color: var(--azul);
+  border-color: transparent;
+}
+.perigo {
+  color: var(--vermelho);
+}
+button.perigo {
+  background: var(--rosa);
+  border-color: transparent;
+}
+.quadrado {
+  padding: 0;
+  width: 37px;
+  min-height: 37px;
+  color: var(--suave);
+}
+js-icone {
+  display: inline-flex;
+  flex: none;
   vertical-align: middle;
 }
-/* A etiqueta agrupa a descrição e o controle que ela identifica. */
-label {
-  display: grid;
-  gap: 7px;
-  font-size: 0.86rem;
-  font-weight: 650;
-  min-width: 0;
-  margin: 14px 0;
+js-icone svg {
+  width: var(--icone, 18px);
+  height: var(--icone, 18px);
+  display: block;
 }
-/* As caixas de seleção recebem regras próprias, por isso ficam fora deste grupo. */
+/* Os campos encolhem dentro das grades, inclusive datas e endereços compridos. */
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
 input:not([type='checkbox']),
 select {
-  background: var(--papel);
-  border: 1px solid #cbd7e6;
-  border-radius: 10px;
-  padding: 10px 12px;
   width: 100%;
-  min-width: 0;
-  min-height: 44px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--campo);
+  border-radius: 8px;
+  font-size: 14px;
+  background: var(--papel);
   font-weight: 400;
-  font-size: 0.95rem;
+}
+input::placeholder {
+  color: var(--suave);
+  opacity: 0.87;
+}
+input:disabled,
+select:disabled {
+  opacity: 0.65;
+  background: var(--neutro);
 }
 input[type='checkbox'] {
-  accent-color: var(--azul);
   width: 17px;
   height: 17px;
-  flex: none;
+  accent-color: var(--acao);
   margin: 0;
+  flex: none;
+  cursor: pointer;
 }
-/* A etiqueta inteira funciona como área de seleção da opção. */
 .opcao {
-  display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 10px;
-  min-height: 45px;
-  border: 1px solid var(--borda);
-  border-radius: 10px;
-  padding: 11px;
   cursor: pointer;
+  font-weight: 450;
+  min-height: 40px;
 }
-/* O seletor :has verifica se existe um campo marcado dentro da opção. */
-.opcao:has(:checked) {
-  color: #074dae;
-  border-color: #9dc4f8;
-  background: #f0f6ff;
-}
-/* O título de details pode ser acionado para mostrar ou esconder o conteúdo. */
 summary {
-  color: var(--azul);
-  font-weight: 600;
   cursor: pointer;
-  font-size: 0.9rem;
-  padding: 12px 0;
+  color: var(--azul);
+  font-size: 13px;
+  font-weight: 600;
+  width: fit-content;
 }
-details {
-  margin: 10px 0;
+details[open] > summary {
+  margin-bottom: 10px;
 }
-/* Respeitamos a preferência de quem pediu menos movimento no sistema operacional. */
+@media (max-width: 640px) {
+  :root {
+    --intervalo: 14px;
+  }
+  input:not([type='checkbox']),
+  select {
+    font-size: 16px;
+  }
+  button,
+  .botao {
+    min-height: 43px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
     animation: none !important;
-    scroll-behavior: auto !important;
+  }
+}
+/* Ao seguir o foco pelo teclado, os campos continuam visíveis entre as barras fixas. */
+html {
+  scroll-padding-top: 82px;
+}
+@media (max-width: 980px) {
+  html {
+    scroll-padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+  body:has(aside.aberta) {
+    overflow: hidden;
   }
 }
