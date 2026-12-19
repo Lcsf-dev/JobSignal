@@ -1,21 +1,182 @@
-<!-- A lista guarda os filtros de pesquisa separados dos campos de cadastro. -->
 @let filtros = lista.filtros;
 <div class="titulo">
   <div>
-    <div class="legenda">Fontes de dados</div>
-    <h1>Sites monitorados<span>.</span></h1>
-    <p>
-      {{ sessao.estado()?.fontesAtivas }} ativos · {{ sessao.estado()?.fontesPausadas }} pausados ·
-      {{ sessao.estado()?.fontesSemIntegracao }} sem integração
-    </p>
+    <h1>Sites monitorados</h1>
+    <p>Gerencie as fontes usadas no monitoramento de oportunidades.</p>
   </div>
+  <button class="primario" (click)="edicao ? editar() : focarCadastro()">
+    <js-icone nome="adicionar" />Adicionar site
+  </button>
 </div>
+<!-- Os totais são do cadastro inteiro. A pesquisa altera somente os resultados da lista. -->
+@if (sessao.estado(); as estado) {
+  <div class="metricas compactas">
+    <js-indicador class="cartao" icone="fontes" nome="Sites ativos" [valor]="estado.fontesAtivas" />
+    <js-indicador
+      class="cartao"
+      icone="alerta"
+      cor="laranja"
+      nome="Sites com falha"
+      [valor]="estado.fontesComErro"
+    />
+    <js-indicador
+      class="cartao"
+      icone="relogio"
+      cor="neutro"
+      nome="Sites pausados"
+      [valor]="estado.fontesPausadas"
+    />
+  </div>
+  @if (estado.fontesSemIntegracao) {
+    <p class="nota">{{ estado.fontesSemIntegracao }} sem integração</p>
+  }
+}
 <div class="sites">
-  <!-- O mesmo formulário cadastra e edita. O identificador em edicao define qual operação salvar. -->
-  <form class="cartao" (ngSubmit)="salvar()">
+  <div>
+    <!-- Este segundo formulário consulta os sites já salvos com os filtros escolhidos. -->
+    <form class="cartao campos pesquisa-site" (ngSubmit)="lista.aplicar()">
+      <label
+        >Site<input
+          placeholder="Buscar site"
+          name="pesquisa"
+          type="search"
+          [(ngModel)]="filtros['nome']"
+      /></label>
+      <label
+        >Plataforma<select name="plataforma" [(ngModel)]="filtros['plataforma']">
+          <option [ngValue]="undefined">Todas</option>
+          <!-- A sessão fornece as plataformas disponíveis para montar as opções do filtro. -->
+          @for (p of sessao.estado()?.plataformas; track p) {
+            <option [value]="p">{{ rotulo(p) }}</option>
+          }
+        </select></label
+      >
+      <label
+        >Situação<select name="situacao" [(ngModel)]="filtros['situacao']">
+          <option [ngValue]="undefined">Todos</option>
+          <option value="ativa">Ativos</option>
+          <option value="pausada">Pausados</option>
+          <option value="erro">Com falha</option>
+          <option value="integracao_pendente">Sem integração</option>
+          <option value="excluida">Removidos</option>
+        </select></label
+      >
+      <button class="primario"><js-icone nome="busca" />Pesquisar</button>
+    </form>
+    <div class="linha contagem" role="status">
+      <span>{{
+        lista.carregando()
+          ? 'Consultando sites…'
+          : lista.itens().length +
+            (lista.itens().length === 1 ? ' site exibido' : ' sites exibidos')
+      }}</span
+      ><button class="ligacao" type="button" (click)="lista.aplicar(true)">Limpar</button>
+    </div>
+    <!-- Cada site recebe um cartão. O identificador mantém a ligação entre a fonte e seus botões. -->
+    @for (fonte of lista.itens(); track fonte.id) {
+      <article class="cartao site">
+        <div class="identidade">
+          <span class="simbolo"><js-icone nome="fontes" /></span>
+          <div>
+            <h2>{{ fonte.nome }}</h2>
+            <p class="endereco">{{ fonte.url }}</p>
+          </div>
+          <span
+            class="selo"
+            [class.atencao]="fonte.estado === 'erro' || fonte.plataforma === 'pendente'"
+            [class.verde]="fonte.ativa && fonte.estado !== 'erro'"
+          >
+            {{
+              fonte.estado === 'excluida'
+                ? 'Removido'
+                : fonte.plataforma === 'pendente'
+                  ? 'Sem integração'
+                  : !fonte.ativa
+                    ? 'Pausado'
+                    : fonte.estado === 'erro'
+                      ? 'Com falha'
+                      : 'Ativo'
+            }}
+          </span>
+        </div>
+        <small
+          >{{ rotulo(fonte.plataforma) }} · {{ fonte.total_vagas }}
+          {{ fonte.total_vagas === 1 ? 'vaga lida' : 'vagas lidas' }} ·
+          {{
+            fonte.ultima_consulta
+              ? 'Último sucesso em ' + data(fonte.ultima_consulta)
+              : 'Sem consulta bem-sucedida'
+          }}</small
+        >
+        <!-- Quando a coleta falha, o detalhe ajuda a investigar o erro daquela fonte. -->
+        @if (fonte.ultimo_erro) {
+          <p class="motivo">
+            <js-icone nome="alerta" />A consulta falhou. Confira o endereço e tente novamente mais
+            tarde.
+          </p>
+          <details>
+            <summary>Detalhes técnicos</summary>
+            {{ fonte.ultimo_erro }}
+          </details>
+        }
+        <div class="acoes">
+          <!-- As opções mudam conforme o site esteja excluído, ativo ou pausado. -->
+          @if (fonte.estado === 'excluida') {
+            <button
+              (click)="
+                alterar('Site recuperado.', fonte.id, 'PATCH', {
+                  ativa: fonte.plataforma !== 'pendente',
+                })
+              "
+            >
+              Recuperar site
+            </button>
+          } @else {
+            <button (click)="editar(fonte)"><js-icone nome="editar" />Editar</button>
+            <!-- Uma integração pendente ainda não consegue coletar vagas. -->
+            @if (fonte.plataforma !== 'pendente') {
+              <button
+                (click)="
+                  alterar('Situação atualizada.', fonte.id, 'PATCH', { ativa: !fonte.ativa })
+                "
+              >
+                {{ fonte.ativa ? 'Pausar' : 'Ativar' }}
+              </button>
+              <!-- Passar o identificador para buscar limita a consulta a este site. -->
+              @if (fonte.ativa) {
+                <button
+                  class="secundario"
+                  (click)="sessao.buscar(fonte.id)"
+                  [disabled]="sessao.ocupado() || !!sessao.estado()?.execucaoAtiva"
+                >
+                  <js-icone nome="atualizar" />Consultar agora
+                </button>
+              }
+            }
+            <button class="perigo" (click)="excluir(fonte)">Excluir</button>
+          }
+        </div>
+      </article>
+    } @empty {
+      <p>
+        {{
+          lista.carregando() ? 'Consultando sites…' : lista.erro() || 'Nenhum site nesta seleção.'
+        }}
+      </p>
+    }
+    <!-- O componente de paginação usa a mesma lista e mantém os filtros ao mudar de página. -->
+    <js-paginacao [lista]="lista" />
+  </div>
+  <form class="cartao cadastro" (ngSubmit)="salvar()">
     <h2>{{ edicao ? 'Editar site' : 'Adicionar site' }}</h2>
     <label
-      >Empresa ou plataforma<input name="nome" [(ngModel)]="nome" required maxlength="100"
+      >Empresa ou plataforma<input
+        id="nome-fonte"
+        name="nome"
+        placeholder="Nome da empresa"
+        [(ngModel)]="nome"
+        required
+        maxlength="100"
     /></label>
     <!-- Ao sair do campo de endereço, a página verifica se há uma integração para o site. -->
     <label
@@ -38,116 +199,13 @@
       }}
     </p>
     <button class="primario" [disabled]="sessao.ocupado() || !nome.trim() || !url.trim()">
-      {{ edicao ? 'Salvar alterações' : 'Cadastrar site' }}
+      <js-icone [nome]="edicao ? 'salvar' : 'adicionar'" />{{
+        edicao ? 'Salvar alterações' : 'Cadastrar site'
+      }}
     </button>
     <!-- Cancelar a edição permite voltar ao cadastro sem gravar as mudanças. -->
     @if (edicao) {
       <button type="button" (click)="editar()">Cancelar</button>
     }
   </form>
-  <div>
-    <!-- Este segundo formulário consulta os sites já salvos com os filtros escolhidos. -->
-    <form class="cartao" (ngSubmit)="lista.aplicar()">
-      <div class="campos">
-        <label>Site<input name="pesquisa" type="search" [(ngModel)]="filtros['nome']" /></label>
-        <label
-          >Plataforma<select name="plataforma" [(ngModel)]="filtros['plataforma']">
-            <option [ngValue]="undefined">Todas</option>
-            <!-- A sessão fornece as plataformas disponíveis para montar as opções do filtro. -->
-            @for (p of sessao.estado()?.plataformas; track p) {
-              <option [value]="p">{{ rotulo(p) }}</option>
-            }
-          </select></label
-        >
-        <label
-          >Situação<select name="situacao" [(ngModel)]="filtros['situacao']">
-            <option [ngValue]="undefined">Todos</option>
-            <option value="ativa">Ativos</option>
-            <option value="pausada">Pausados</option>
-            <option value="erro">Com falha</option>
-            <option value="integracao_pendente">Sem integração</option>
-            <option value="excluida">Removidos</option>
-          </select></label
-        >
-      </div>
-      <div class="acoes">
-        <button class="primario">Pesquisar</button
-        ><button type="button" (click)="lista.aplicar(true)">Limpar</button>
-      </div>
-    </form>
-    <!-- Cada site recebe um cartão. O identificador mantém a ligação entre a fonte e seus botões. -->
-    @for (fonte of lista.itens(); track fonte.id) {
-      <article class="cartao">
-        <div class="linha">
-          <h2>{{ fonte.nome }}</h2>
-          <span class="selo" [class.atencao]="fonte.ultimo_erro">{{
-            fonte.estado === 'excluida'
-              ? 'Removido'
-              : fonte.plataforma === 'pendente'
-                ? 'Sem integração'
-                : fonte.ativa
-                  ? 'Ativo'
-                  : 'Pausado'
-          }}</span>
-        </div>
-        <p class="endereco">{{ fonte.url }}</p>
-        <small
-          >{{ rotulo(fonte.plataforma) }} · {{ fonte.total_vagas }} vagas lidas · Último sucesso em
-          {{ data(fonte.ultima_consulta) }}</small
-        >
-        <!-- Quando a coleta falha, o detalhe ajuda a investigar o erro daquela fonte. -->
-        @if (fonte.ultimo_erro) {
-          <p class="motivo">A consulta falhou. Confira o endereço e tente novamente mais tarde.</p>
-          <details>
-            <summary>Detalhes tarefaécnicos</summary>
-            {{ fonte.ultimo_erro }}
-          </details>
-        }
-        <div class="acoes">
-          <!-- As opções mudam conforme o site esteja excluído, ativo ou pausado. -->
-          @if (fonte.estado === 'excluida') {
-            <button
-              (click)="
-                alterar('Site recuperado.', fonte.id, 'PATCH', {
-                  ativa: fonte.plataforma !== 'pendente',
-                })
-              "
-            >
-              Recuperar site
-            </button>
-          } @else {
-            <button (click)="editar(fonte)">Editar</button>
-            <!-- Uma integração pendente ainda não consegue coletar vagas. -->
-            @if (fonte.plataforma !== 'pendente') {
-              <button
-                (click)="
-                  alterar('Situação atualizada.', fonte.id, 'PATCH', { ativa: !fonte.ativa })
-                "
-              >
-                {{ fonte.ativa ? 'Pausar' : 'Ativar' }}
-              </button>
-              <!-- Passar o identificador para buscar limita a consulta a este site. -->
-              @if (fonte.ativa) {
-                <button
-                  (click)="sessao.buscar(fonte.id)"
-                  [disabled]="sessao.ocupado() || !!sessao.estado()?.execucaoAtiva"
-                >
-                  Consultar agora
-                </button>
-              }
-            }
-            <button class="perigo" (click)="excluir(fonte)">Excluir</button>
-          }
-        </div>
-      </article>
-    } @empty {
-      <p>
-        {{
-          lista.carregando() ? 'Consultando sites…' : lista.erro() || 'Nenhum site nesta seleção.'
-        }}
-      </p>
-    }
-    <!-- O componente de paginação usa a mesma lista e mantém os filtros ao mudar de página. -->
-    <js-paginacao [lista]="lista" />
-  </div>
 </div>

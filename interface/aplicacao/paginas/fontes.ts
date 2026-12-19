@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { Sessao } from '../servicos/sessao';
 import { Listagem } from '../servicos/listagem';
 
+import { Icone } from '../componentes/icone';
+import { Indicador } from '../componentes/indicador';
 import { Paginacao } from '../componentes/paginacao';
 import { type Fonte } from '../modelos/dados';
 import { data, rotulo } from '../utilitarios/formatacao';
@@ -11,7 +13,7 @@ import { data, rotulo } from '../utilitarios/formatacao';
 // O componente conecta o formulário de sites ao modelo de dados e à paginação.
 @Component({
   selector: 'js-fontes',
-  imports: [FormsModule, Paginacao],
+  imports: [FormsModule, Paginacao, Icone, Indicador],
   templateUrl: './fontes.html',
 })
 export class Fontes {
@@ -25,12 +27,18 @@ export class Fontes {
   edicao?: number;
   plataforma = signal('');
   // Sem uma fonte, o formulário volta ao modo de cadastro. Com ela, preenchemos a edição.
-  editar(fonte?: Fonte) {
+  editar(fonte?: Fonte, focar = true) {
     this.nome = fonte?.nome ?? '';
     this.url = fonte?.url ?? '';
     this.edicao = fonte?.id;
     this.plataforma.set(fonte?.plataforma ?? '');
-    window.scrollTo({ top: 0 });
+    if (focar) this.focarCadastro();
+  }
+  // O atalho de cadastro também permite retomar o preenchimento sem limpar o nome e a URL.
+  focarCadastro() {
+    const campo = document.getElementById('nome-fonte');
+    campo?.focus({ preventScroll: true });
+    campo?.scrollIntoView({ block: 'center' });
   }
   // Perguntamos ao servidor qual integração reconhece a URL antes de salvar o cadastro.
   async identificar() {
@@ -70,7 +78,7 @@ export class Fontes {
   alterar(mensagem: string, id: number | undefined, metodo: string, dados?: unknown) {
     return this.sessao.acao(async () => {
       await this.sessao.api.pedir(id ? 'fontes/' + id : 'fontes', metodo, dados);
-      if (metodo === 'POST' || this.edicao === id) this.editar();
+      if (metodo === 'POST' || this.edicao === id) this.editar(undefined, false);
       await this.sessao.resumo();
       this.sessao.revisao.update((n) => n + 1);
       this.sessao.aviso.set(mensagem);
