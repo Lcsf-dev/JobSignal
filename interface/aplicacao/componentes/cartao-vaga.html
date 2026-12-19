@@ -1,75 +1,91 @@
 <!-- A página passa uma vaga ao cartão. @let dá um nome curto ao valor lido de vaga(). -->
 @let vagaAtual = vaga();
 <article class="cartao vaga">
-  <!-- O título e a empresa identificam a oportunidade antes dos detalhes. -->
-  <div class="identidade">
-    <b class="avatar">{{ vagaAtual.empresa.charAt(0) }}</b>
-    <div>
-      <small>{{ vagaAtual.empresa }} · {{ vagaAtual.fonte_nome }}</small>
-      <h2>{{ vagaAtual.titulo }}</h2>
-      <p class="local">{{ vagaAtual.localidade || 'Localidade não informada' }}</p>
+  <div class="dados-vaga">
+    <!-- O título e a empresa identificam a oportunidade antes dos detalhes. -->
+    <div class="identidade">
+      <b class="avatar">{{ vagaAtual.empresa.charAt(0) }}</b>
+      <div>
+        <small>{{ vagaAtual.empresa }}</small>
+        <h2>{{ vagaAtual.titulo }}</h2>
+        <p class="local">
+          <js-icone nome="local" /> {{ vagaAtual.localidade || 'Localidade não informada' }}
+          @if (vagaAtual.modalidade) {
+            · {{ rotulo(vagaAtual.modalidade) }}
+          }
+        </p>
+      </div>
     </div>
-  </div>
-  <!-- Cada selo tem sua própria condição. Uma vaga pode exibir vários ao mesmo tempo. -->
-  <div class="etiquetas">
-    @if (vagaAtual.encerrada_em) {
-      <span class="selo atencao">Ausente nas últimas consultas</span>
+    <!-- Cada selo tem sua própria condição. Uma vaga pode exibir vários ao mesmo tempo. -->
+    <div class="etiquetas">
+      @if (vagaAtual.encerrada_em) {
+        <span class="selo atencao">Ausente nas últimas consultas</span>
+      }
+      <!-- A ausência de uma data de visualização faz aparecer o selo de novidade. -->
+      @if (!vagaAtual.visualizada_em) {
+        <span class="selo verde">Nova</span>
+      }
+      @if (vagaAtual.acompanhamento !== 'novo') {
+        <span class="selo azul">{{ rotulo(vagaAtual.acompanhamento) }}</span>
+      }
+      @if (vagaAtual.classificacao !== 'elegivel') {
+        <span
+          class="selo"
+          [class.atencao]="vagaAtual.classificacao === 'pendente'"
+          [class.perigo]="vagaAtual.classificacao === 'descartada'"
+          >{{ rotulo(vagaAtual.classificacao) }}</span
+        >
+      }
+      <span class="selo">{{ vagaAtual.tipo ? rotulo(vagaAtual.tipo) : 'Nível a confirmar' }}</span>
+      @if (vagaAtual.modalidade) {
+        <span class="selo azul">{{ rotulo(vagaAtual.modalidade) }}</span>
+      }
+      @if (vagaAtual.noturna) {
+        <span class="selo">Noturna</span>
+      }
+      <!-- Os marcadores vêm da análise do anúncio e indicam os públicos mencionados. -->
+      @if (vagaAtual.marcadores.includes('pcd')) {
+        <span class="selo">Afirmativa para PcD</span>
+      }
+      @if (vagaAtual.marcadores.includes('mulheres')) {
+        <span class="selo">Afirmativa para mulheres</span>
+      }
+      <!-- A contagem de repetições ajuda a reconhecer o mesmo anúncio em outras fontes. -->
+      @if (vagaAtual.repeticoes) {
+        <span class="selo">Mesmo link em outros registros · {{ vagaAtual.repeticoes }}</span>
+      }
+    </div>
+    <!-- Para vagas fora da lista de elegíveis, mostramos a justificativa da classificação. -->
+    @if (vagaAtual.classificacao !== 'elegivel') {
+      <p class="motivo" [class.perigo]="vagaAtual.classificacao === 'descartada'">
+        <js-icone nome="alerta" />{{ vagaAtual.motivo }}
+      </p>
     }
-    <!-- A ausência de uma data de visualização faz aparecer o selo de novidade. -->
-    @if (!vagaAtual.visualizada_em) {
-      <span class="selo verde">Nova</span>
-    }
-    @if (vagaAtual.acompanhamento !== 'novo') {
-      <span class="selo">{{ rotulo(vagaAtual.acompanhamento) }}</span>
-    }
-    @if (vagaAtual.tipo) {
-      <span class="selo">{{ rotulo(vagaAtual.tipo) }}</span>
-    }
-    @if (vagaAtual.modalidade) {
-      <span class="selo">{{ rotulo(vagaAtual.modalidade) }}</span>
-    }
-    @if (vagaAtual.noturna) {
-      <span class="selo">Noturna</span>
-    }
-    <!-- Os marcadores vêm da análise do anúncio e indicam os públicos mencionados. -->
-    @if (vagaAtual.marcadores.includes('pcd')) {
-      <span class="selo">Afirmativa para PcD</span>
-    }
-    @if (vagaAtual.marcadores.includes('mulheres')) {
-      <span class="selo">Afirmativa para mulheres</span>
-    }
-    <!-- A contagem de repetições ajuda a reconhecer o mesmo anúncio em outras fontes. -->
-    @if (vagaAtual.repeticoes) {
-      <span class="selo">Mesmo link em outros registros · {{ vagaAtual.repeticoes }}</span>
-    }
-  </div>
-  <!-- Para vagas fora da lista de elegíveis, mostramos a justificativa da classificação. -->
-  @if (vagaAtual.classificacao !== 'elegivel') {
-    <p class="motivo">{{ vagaAtual.motivo }}</p>
-  }
-  <small>
-    @if (vagaAtual.arquivada_em) {
-      Arquivada em {{ data(vagaAtual.arquivada_em) }} ·
-    }
-    @if (vagaAtual.publicada_em) {
-      Publicada em {{ data(vagaAtual.publicada_em) }} ·
-    }
-    Encontrada em {{ data(vagaAtual.primeira_deteccao) }}</small
-  >
-  <!-- O elemento details deixa o usuário expandir as informações sem abrir outra página. -->
-  <details>
-    <summary>Detalhes da vaga</summary>
-    <p>{{ rotulo(vagaAtual.classificacao) }} · {{ vagaAtual.motivo }}</p>
-    <small
-      >Última confirmação em {{ data(vagaAtual.ultima_confirmacao) }} ·
-      {{
-        vagaAtual.notificada_em
-          ? 'Notificada em ' + data(vagaAtual.notificada_em)
-          : 'Sem notificação confirmada'
-      }}</small
+    <small>
+      @if (vagaAtual.arquivada_em) {
+        Arquivada em {{ data(vagaAtual.arquivada_em) }} ·
+      }
+      @if (vagaAtual.publicada_em) {
+        Publicada em {{ data(vagaAtual.publicada_em) }} ·
+      }
+      Encontrada em {{ data(vagaAtual.primeira_deteccao) }}</small
     >
-  </details>
-  <!-- O link leva ao portal da empresa. O clique também registra a leitura no JobSignal. -->
+    <!-- O elemento details deixa o usuário expandir as informações sem abrir outra página. -->
+    <details>
+      <summary>Detalhes da vaga</summary>
+      <p>Fonte · {{ vagaAtual.fonte_nome }}</p>
+      <p>{{ rotulo(vagaAtual.classificacao) }} · {{ vagaAtual.motivo }}</p>
+      <small
+        >Última confirmação em {{ data(vagaAtual.ultima_confirmacao) }} ·
+        {{
+          vagaAtual.notificada_em
+            ? 'Notificada em ' + data(vagaAtual.notificada_em)
+            : 'Sem notificação confirmada'
+        }}</small
+      >
+    </details>
+    <!-- O link leva ao portal da empresa. O clique também registra a leitura no JobSignal. -->
+  </div>
   <div class="acoes">
     <a
       class="botao primario"
@@ -82,7 +98,7 @@
     <!-- O histórico oferece restauração. Na lista ativa, as ações mudam o acompanhamento da vaga. -->
     @if (vagaAtual.arquivada_em) {
       <button (click)="sessao.acompanhar(vagaAtual, 'novo')" [disabled]="sessao.ocupado()">
-        Restaurar vaga
+        <js-icone nome="atualizar" />Restaurar vaga
       </button>
     } @else if (vagaAtual.classificacao === 'elegivel') {
       <button

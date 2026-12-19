@@ -17,8 +17,19 @@ import { CartaoVaga } from '../componentes/cartao-vaga';
 export class Vagas {
   sessao = inject(Sessao);
   rotulo = rotulo;
-  // A largura inicial da janela determina se a área de filtros começa aberta.
-  ampla = matchMedia('(min-width: 801px)').matches;
+  // O botão Mais filtros controla somente a visibilidade dos campos avançados.
+  extras = false;
+  // No celular, abrimos espaço para os anúncios e mantemos os critérios aplicados.
+  abertos = !matchMedia('(max-width: 650px)').matches;
+  filtrar() {
+    this.lista.aplicar();
+    if (matchMedia('(max-width: 650px)').matches) {
+      this.abertos = false;
+      const botao = document.querySelector<HTMLButtonElement>('.alternar-filtros');
+      botao?.focus({ preventScroll: true });
+      botao?.scrollIntoView({ block: 'nearest' });
+    }
+  }
   // A listagem combina a aba atual com os filtros antes de consultar a rota de vagas.
   lista = new Listagem<Vaga>('vagas');
   tipos = tipos;
