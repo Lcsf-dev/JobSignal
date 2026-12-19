@@ -1,0 +1,40 @@
+<!-- A escala e os rótulos vêm das mesmas execuções exibidas na tabela de atividade. -->
+<div class="linha">
+  <div>
+    <h2>Vagas encontradas</h2>
+    <small>{{
+      buscas().length === 1
+        ? 'Resultado da última busca'
+        : 'Resultado das últimas ' + buscas().length + ' buscas'
+    }}</small>
+  </div>
+  <span class="selo">{{ buscas().length }} {{ buscas().length === 1 ? 'busca' : 'buscas' }}</span>
+</div>
+<div class="numero">
+  {{ total() }} <small>{{ total() === 1 ? 'nova vaga' : 'novas vagas' }}</small>
+</div>
+<div class="grafico" role="list" aria-label="Novas vagas por busca">
+  @for (indice of [0, 1, 2, 3, 4]; track indice) {
+    <div class="guia" aria-hidden="true" [style.bottom.%]="indice * 25">
+      <span>{{ intervalo() * indice }}</span>
+    </div>
+  }
+  @for (busca of cronologia(); track busca.id; let ultima = $last) {
+    <div
+      class="coluna"
+      role="listitem"
+      [attr.aria-label]="data(busca.iniciada_em) + ' — ' + busca.novas + ' novas vagas'"
+    >
+      <div
+        class="barra"
+        [class.destaque]="ultima"
+        [style.height.%]="(busca.novas * 25) / intervalo()"
+      >
+        <b>{{ busca.novas }}</b>
+      </div>
+      <span
+        >{{ data(busca.iniciada_em).slice(0, 5) }} · {{ data(busca.iniciada_em).slice(-5) }}</span
+      >
+    </div>
+  }
+</div>
