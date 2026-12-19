@@ -1,70 +1,143 @@
-<!-- Cada execução representa uma busca, que pode consultar vários sites. -->
 <div class="titulo">
   <div>
-    <div class="legenda">Atividade</div>
-    <h1>Histórico de buscas<span>.</span></h1>
-    <p>Confira cada consulta e o envio dos avisos.</p>
+    <h1>Histórico de buscas</h1>
+    <p>Consulte as buscas realizadas, os resultados e o envio dos avisos.</p>
   </div>
+  <js-busca-agora />
 </div>
-<!-- A data filtra as execuções. Limpar apaga os filtros e volta à primeira página. -->
-<form class="acoes" (ngSubmit)="lista.aplicar()">
-  <label>Data da busca<input type="date" name="data" [(ngModel)]="lista.filtros['data']" /></label
-  ><button>Filtrar</button><button type="button" (click)="lista.aplicar(true)">Limpar</button>
+<!-- As métricas correspondem às linhas exibidas abaixo e acompanham o filtro de data. -->
+@let registros = lista.itens();
+<div class="metricas compactas">
+  <js-indicador
+    class="cartao"
+    icone="historico"
+    nome="Buscas exibidas"
+    [valor]="registros.length"
+  />
+  <js-indicador
+    class="cartao"
+    icone="vagas"
+    cor="verde"
+    nome="Novas vagas exibidas"
+    [valor]="novas()"
+  />
+  @if (registros[0]; as ultima) {
+    <js-indicador
+      class="cartao"
+      icone="alerta"
+      cor="laranja"
+      nome="Falhas na última busca exibida"
+      [valor]="
+        sessao.estado()?.execucaoAtiva?.id === ultima.id
+          ? sessao.estado()!.execucaoAtiva!.erros
+          : ultima.erros
+      "
+    />
+  }
+</div>
+<form class="cartao acoes data-busca" (ngSubmit)="lista.aplicar()">
+  <label>Data da busca<input type="date" name="data" [(ngModel)]="lista.filtros['data']" /></label>
+  <button class="primario">Filtrar</button
+  ><button type="button" (click)="lista.aplicar(true)">Limpar</button>
 </form>
-<!-- O identificador de cada execução permite atualizar o cartão correto. -->
-@for (registro of lista.itens(); track registro.id) {
-  <!-- Se esta busca continua em andamento, preferimos os dados mais recentes da sessão. -->
-  @let busca =
-    sessao.estado()?.execucaoAtiva?.id === registro.id ? sessao.estado()!.execucaoAtiva! : registro;
-  <article class="cartao">
-    <div class="linha">
-      <h2>
-        {{ busca.prevista_em.includes('T') ? 'Manual' : 'Agendada' }} ·
-        {{ previsao(busca.prevista_em) }}
-      </h2>
-      <span class="selo" [class.atencao]="busca.erros">{{ rotulo(busca.estado) }}</span>
-    </div>
-    <p>
-      {{ busca.concluida_fontes }} de {{ busca.total_fontes }} sites · {{ registro.novas }} novas
-      vagas · {{ busca.erros }} falhas · {{ duracao(busca.iniciada_em, busca.concluida_em) }}
-    </p>
-    <small>Início em {{ data(busca.iniciada_em) }} · Término {{ data(busca.concluida_em) }}</small>
-    <p>
-      E-mail · {{ rotulo(busca.email_estado) }} · {{ busca.email_total_vagas }} vagas
-      {{ busca.email_erro }}
-    </p>
-    <!-- Só há tarefas por site para detalhar quando a busca tem fontes. -->
-    @if (busca.total_fontes) {
-      <button (click)="alternar(busca.id)" [attr.aria-expanded]="aberta() === busca.id">
-        {{ aberta() === busca.id ? 'Ocultar' : 'Ver' }} detalhes dos sites
-      </button>
-    }
-    <!-- O identificador em aberta() determina qual cartão exibe as tarefas carregadas. -->
-    @if (aberta() === busca.id) {
-      @for (tarefa of tarefas(); track tarefa.id) {
-        <div class="tarefa">
-          <div class="linha">
-            <strong>{{ tarefa.fonte }}</strong
-            ><span>{{ rotulo(tarefa.estado) }}</span>
-          </div>
-          <small
-            >{{ tarefa.vagas_lidas }} vagas · {{ tarefa.vagas_novas }} novas · Tentativas
-            {{ tarefa.tentativas }}</small
-          >
-          <!-- O erro pertence a esta tarefa. As demais fontes podem ter concluído normalmente. -->
-          @if (tarefa.erro) {
-            <p class="perigo">{{ tarefa.erro }}</p>
+<section class="cartao tabela consultas">
+  <div class="linha">
+    <h2>Consultas realizadas</h2>
+    <small role="status">{{
+      lista.carregando()
+        ? 'Carregando…'
+        : registros.length + (registros.length === 1 ? ' resultado' : ' resultados')
+    }}</small>
+  </div>
+  @if (registros.length) {
+    <table aria-label="Histórico de buscas">
+      <thead>
+        <tr>
+          <th>Data e horário</th>
+          <th>Tipo</th>
+          <th>Sites</th>
+          <th>Novas</th>
+          <th>Falhas</th>
+          <th>Duração</th>
+          <th>Status</th>
+          <th aria-label="Ações"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (registro of registros; track registro.id) {
+          <!-- Enquanto a busca está ativa o resumo da sessão fornece o progresso mais recente. -->
+          @let busca =
+            sessao.estado()?.execucaoAtiva?.id === registro.id
+              ? sessao.estado()!.execucaoAtiva!
+              : registro;
+          <tr class="registro">
+            <td data-nome="Data e horário">
+              <b>{{ data(busca.iniciada_em).slice(0, 10) }}</b
+              ><small>{{ data(busca.iniciada_em).slice(-5) }}</small>
+            </td>
+            <td data-nome="Tipo">{{ busca.prevista_em.includes('T') ? 'Manual' : 'Agendada' }}</td>
+            <td data-nome="Sites">{{ busca.concluida_fontes }}/{{ busca.total_fontes }}</td>
+            <td data-nome="Novas">
+              <b>{{ registro.novas }}</b>
+            </td>
+            <td data-nome="Falhas">
+              <span [class.selo]="busca.erros" [class.atencao]="busca.erros">{{
+                busca.erros
+              }}</span>
+            </td>
+            <td data-nome="Duração">{{ duracao(busca.iniciada_em, busca.concluida_em) }}</td>
+            <td data-nome="Status"><js-situacao-busca [estado]="busca.estado" /></td>
+            <td>
+              <button (click)="alternar(busca.id)" [attr.aria-expanded]="aberta() === busca.id">
+                {{ aberta() === busca.id ? 'Ocultar' : 'Detalhes' }}
+              </button>
+            </td>
+          </tr>
+          @if (aberta() === busca.id) {
+            <tr class="detalhes">
+              <td colspan="8">
+                <p>
+                  Previsão · {{ previsao(busca.prevista_em) }} · Início em
+                  {{ data(busca.iniciada_em) }} · Término {{ data(busca.concluida_em) }}
+                </p>
+                <p>
+                  E-mail · {{ rotulo(busca.email_estado) }} ·
+                  {{ busca.email_total_vagas ?? 0 }} vagas {{ busca.email_erro }}
+                </p>
+                @if (busca.total_fontes) {
+                  @for (tarefa of tarefas(); track tarefa.id) {
+                    <div class="tarefa">
+                      <div class="linha">
+                        <strong>{{ tarefa.fonte }}</strong
+                        ><span>{{ rotulo(tarefa.estado) }}</span>
+                      </div>
+                      <small
+                        >{{ tarefa.vagas_lidas }} vagas · {{ tarefa.vagas_novas }} novas ·
+                        Tentativas {{ tarefa.tentativas }}</small
+                      >
+                      <!-- O erro pertence a esta tarefa. As demais fontes podem ter concluído normalmente. -->
+                      @if (tarefa.erro) {
+                        <p class="perigo">{{ tarefa.erro }}</p>
+                      }
+                    </div>
+                  } @empty {
+                    <p role="status">
+                      {{ tarefas() ? 'Nenhuma tarefa encontrada.' : 'Carregando detalhes…' }}
+                    </p>
+                  }
+                }
+              </td>
+            </tr>
           }
-        </div>
-      } @empty {
-        <p>Carregando detalhes…</p>
-      }
-    }
-  </article>
-} @empty {
-  <p>
-    {{ lista.carregando() ? 'Carregando buscas…' : lista.erro() || 'Nenhuma busca nesta seleção.' }}
-  </p>
-}
-<!-- A paginação controla a lista de buscas, mantendo as tarefas dentro de cada busca. -->
+        }
+      </tbody>
+    </table>
+  } @else {
+    <p class="vazio">
+      {{
+        lista.carregando() ? 'Carregando buscas…' : lista.erro() || 'Nenhuma busca nesta seleção.'
+      }}
+    </p>
+  }
+</section>
 <js-paginacao [lista]="lista" />

@@ -1,9 +1,12 @@
 // Os detalhes só são consultados quando a pessoa expande uma execução.
-import { Component, inject, signal, effect } from '@angular/core';
+import { Component, inject, signal, effect, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Sessao } from '../servicos/sessao';
 import { Listagem } from '../servicos/listagem';
 
+import { BuscaAgora } from '../componentes/busca-agora';
+import { Indicador } from '../componentes/indicador';
+import { SituacaoBusca } from '../componentes/situacao-busca';
 import { Paginacao } from '../componentes/paginacao';
 import { type Execucao, type TarefaExecucao } from '../modelos/dados';
 import { data, rotulo, previsao, duracao } from '../utilitarios/formatacao';
@@ -11,7 +14,7 @@ import { data, rotulo, previsao, duracao } from '../utilitarios/formatacao';
 // O histórico combina a lista de execuções com o detalhe da busca selecionada.
 @Component({
   selector: 'js-historico',
-  imports: [FormsModule, Paginacao],
+  imports: [FormsModule, Paginacao, BuscaAgora, Indicador, SituacaoBusca],
   templateUrl: './historico.html',
 })
 export class Historico {
@@ -19,6 +22,8 @@ export class Historico {
   rotulo = rotulo;
   data = data;
   lista = new Listagem<Execucao>('execucoes');
+  // Somamos apenas a página consultada. A API pode ter outras páginas para a mesma data.
+  novas = computed(() => this.lista.itens().reduce((soma, item) => soma + item.novas, 0));
   duracao = duracao;
   previsao = previsao;
   // Guardamos o identificador da busca aberta e os resultados de seus sites em sinais separados.
@@ -30,7 +35,8 @@ export class Historico {
       const id = this.aberta();
       this.sessao.estado();
       this.lista.itens();
-      if (id) void this.consultar(id);
+      if (id && this.lista.itens().some((item) => item.id === id)) void this.consultar(id);
+      else if (id) this.aberta.set(null);
     });
   }
   // Repetir o clique na mesma busca fecha os detalhes.
@@ -44,8 +50,10 @@ export class Historico {
       const lista = await this.sessao.api.pedir<TarefaExecucao[]>('execucoes/' + id + '/tarefas');
       if (this.aberta() === id) this.tarefas.set(lista);
     } catch (erro) {
-      this.aberta.set(null);
-      this.sessao.falha(erro);
+      if (this.aberta() === id) {
+        this.aberta.set(null);
+        this.sessao.falha(erro);
+      }
     }
   }
 }
