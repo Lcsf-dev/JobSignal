@@ -37,7 +37,7 @@ export async function coletarVagas(
   navegador?: BrowserRun,
   reservarBrowserRun?: ReservarBrowserRun,
   tipos?: string[],
-): Promise<VagaColetada[]> {
+): Promise<VagaColetada[] & { parcial?: boolean }> {
   // O portal geral não traz identificador. As páginas de empresas trazem o subdomínio.
   if (origem.plataforma === 'gupy' && origem.identificador)
     return coletarEmpresaGupy(empresa, origem.identificador, tipos);
@@ -54,7 +54,7 @@ export async function coletarVagas(
     case 'compleo':
       return coletarCompleo(empresa, tipos);
     case 'capgemini':
-      return coletarCapgemini(empresa);
+      return coletarCapgemini(empresa, tipos);
     case 'ibm':
       return coletarIbm(empresa);
     case 'foursys':

@@ -513,3 +513,91 @@ test('os níveis do perfil chegam à seleção de detalhes da Recrut.ai', async 
     1,
   );
 });
+
+test('Capgemini usa o portal após 403 sem duplicar vagas nem contar ausências', async (t) => {
+  const { api, banco, executarTarefa } = simular(t);
+  const url = 'https://www.capgemini.com/br-pt/carreira/busca-de-vagas/';
+  assert.equal((await api('fontes', 'POST', { nome: 'CAP', url }))[0], 201);
+  const fonte = banco.prepare("SELECT id FROM fontes WHERE plataforma='capgemini'").get().id;
+  const consultar = async () => {
+    assert.equal((await api('executar?fonte=' + fonte, 'POST'))[0], 202);
+    assert.equal(await executarTarefa(), 'confirmada');
+  };
+  const anuncio = (id: number) => ({
+    id: 'api-' + id,
+    title: 'Desenvolvedor Júnior',
+    country_code: 'pt-br',
+    apply_job_url: 'https://careers.capgemini.com/job/Outro-titulo/' + id + '/?origem=site',
+    location: 'Barueri',
+    description_stripped: 'Software remoto.',
+  });
+  globalThis.fetch = async () => Response.json({ count: 2, data: [anuncio(1), anuncio(2)] });
+  await consultar();
+  banco
+    .prepare("UPDATE vagas SET acompanhamento='interesse' WHERE fonte_id=? AND id_externo='api-1'")
+    .run(fonte);
+  const chamadas: string[] = [];
+  globalThis.fetch = async (entrada) => {
+    const endereco = new URL(String(entrada));
+    if (endereco.hostname === 'cg-jobstream-api.azurewebsites.net')
+      return new Response(null, { status: 403 });
+    assert.equal(endereco.hostname, 'careers.capgemini.com');
+    if (endereco.pathname.startsWith('/job/'))
+      return new Response('<span itemprop="description">Software remoto.</span>');
+    assert.equal(endereco.searchParams.get('optionsFacetsDD_country'), 'BR');
+    const idioma = endereco.searchParams.get('locale');
+    const inicio = Number(endereco.searchParams.get('startrow'));
+    chamadas.push(idioma + '-' + inicio);
+    const faixa =
+      idioma === 'en_US'
+        ? 'Results 1 to 1 of 1'
+        : inicio
+          ? 'resultados 2 a 2 de 2'
+          : 'resultados 1 a 1 de 2';
+    const id = idioma === 'en_US' || inicio ? 3 : 1;
+    return new Response(
+      '<table id="searchresults" aria-label="' +
+        faixa +
+        '"><tr class="data-row"><td><a href="/job/Cargo/' +
+        id +
+        '/">Desenvolvedor Júnior</a><span class="jobLocation">Barueri, BR</span></td></tr></table>',
+    );
+  };
+  await consultar();
+  assert.deepEqual(chamadas, ['pt_BR-0', 'pt_BR-1', 'en_US-0']);
+  const listar = () =>
+    banco.prepare('SELECT * FROM vagas WHERE fonte_id=? ORDER BY id_externo').all(fonte);
+  const vagas = listar();
+  assert.deepEqual(
+    vagas.map((v) => v.id_externo),
+    ['api-1', 'api-2', 'portal:3'],
+  );
+  assert.equal(vagas[0].acompanhamento, 'interesse');
+  assert.equal(vagas[1].ausencias, 0);
+  assert.equal(vagas[2].modalidade, 'remoto');
+  globalThis.fetch = async () => Response.json({ count: 2, data: [anuncio(1), anuncio(3)] });
+  await consultar();
+  assert.deepEqual(
+    listar().map((v) => v.id_externo),
+    ['api-1', 'api-2', 'portal:3'],
+  );
+  assert.equal(listar()[1].ausencias, 1);
+});
+
+test('Capgemini mantém erros diferentes de 403 e rejeita páginas incompletas ou de outro país', async (t) => {
+  simular(t);
+  const origem = identificarOrigem('https://www.capgemini.com/br-pt/carreira/busca-de-vagas/');
+  const consultar = () => coletarVagas(origem, 'CAP');
+  globalThis.fetch = async () => new Response(null, { status: 500 });
+  await assert.rejects(consultar(), /HTTP 500/);
+  for (const pagina of [
+    '<html></html>',
+    '<table id="searchresults" aria-label="resultados 1 a 1 de 1"><tr class="data-row"><a href="/job/Cargo/1/">Cargo</a><span class="jobLocation">Lisboa, PT</span></tr></table>',
+  ]) {
+    globalThis.fetch = async (entrada) =>
+      String(entrada).includes('azurewebsites.net')
+        ? new Response(null, { status: 403 })
+        : new Response(pagina);
+    await assert.rejects(consultar(), /Paginação incompleta|localização inválida/);
+  }
+});

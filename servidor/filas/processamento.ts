@@ -1,3 +1,4 @@
+import { preservarIdsCapgemini } from '../integracoes/capgemini.ts';
 import type { Ambiente, Fonte } from '../ambiente.ts';
 import { configuracaoAtual } from '../banco-de-dados/configuracao.ts';
 import { gravarVagas } from '../banco-de-dados/vagas.ts';
@@ -56,6 +57,14 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
       JSON.parse(configuracao.tipos),
     );
 
+    if (origem.plataforma === 'capgemini' && vagas.length) {
+      const anteriores = await ambiente.DB.prepare(
+        'SELECT id_externo, url FROM vagas WHERE fonte_id=?',
+      )
+        .bind(tarefa.fonte_id)
+        .all<{ id_externo: string; url: string }>();
+      preservarIdsCapgemini(vagas, anteriores.results);
+    }
     // Só uma coleta considerada completa permite registrar que um anúncio antigo deixou de aparecer.
     const completa =
       [
@@ -77,7 +86,7 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
       tarefa.fonte_id,
       vagas,
       configuracao,
-      completa,
+      completa && !vagas.parcial,
     ));
     // Depois da gravação, atualizamos o estado da fonte e os totais vistos no histórico.
     await ambiente.DB.prepare(
