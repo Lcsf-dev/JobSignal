@@ -51,10 +51,9 @@ export async function coletarCompleo(empresa: string, tipos?: string[]): Promise
       const selecionadas = [...vagas.values()].filter((vaga) =>
         consultarDetalhes(vaga.titulo, tipos),
       );
-      if (selecionadas.length > 30)
-        throw new Error('O Compleo excedeu 30 consultas de detalhes; divida a coleta em etapas.');
-      // Os detalhes fornecem texto adicional para a classificação.
-      for (const vaga of selecionadas) {
+      // Reservamos parte das chamadas para a paginação. Os demais anúncios mantêm o resumo.
+      const limiteDetalhes = Math.min(30, 40 - pagina);
+      for (const vaga of selecionadas.slice(0, limiteDetalhes)) {
         const html = await obter(vaga.url);
         const inicio = html.search(/<div\b[^>]*class=["']visualizar-vaga["']/i);
         if (inicio < 0) throw new Error('Detalhe Compleo em formato inesperado.');

@@ -69,3 +69,14 @@ export function guardar(vagas: Map<string, VagaColetada>, vaga: VagaColetada): v
   if (vagas.has(vaga.idExterno)) throw new Error('A fonte repetiu anúncios durante a paginação.');
   vagas.set(vaga.idExterno, vaga);
 }
+
+// Só usamos datas informadas pelo portal. A data da consulta não é a publicação.
+export function dataPublicada(valor: unknown): string | undefined {
+  if (typeof valor !== 'string' || !Number.isFinite(Date.parse(valor))) return;
+  return new Date(valor).toISOString();
+}
+
+// Há portais que entregam o quadro inteiro em JSON e não oferecem paginação.
+export async function quadroPublico(url: string): Promise<Registro> {
+  return registro(JSON.parse(await obterTexto(url, 'json', undefined, {}, false, 6_000_000)));
+}

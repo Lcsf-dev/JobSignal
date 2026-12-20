@@ -21,6 +21,10 @@ export interface OrigemIdentificada {
     | 'geekhunter'
     | 'vagas'
     | 'nttdata'
+    | 'successfactors'
+    | 'smartrecruiters'
+    | 'ashby'
+    | 'accenture'
     | 'pendente';
   identificador: string | null;
   url: string;
@@ -34,6 +38,43 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
     throw new Error('Use uma URL HTTPS pública, sem credenciais ou porta.');
   const dominio = url.hostname.toLowerCase();
   const partes = url.pathname.split('/').filter(Boolean);
+  // As páginas institucionais às vezes apontam para outro domínio de recrutamento.
+  // Guardamos o endereço do portal ativo, mesmo quando alguém cadastra o link antigo.
+  const caminho = url.pathname.replace(/\/$/, '');
+  const chave = dominio + caminho;
+  const destinos: Record<string, string> = {
+    'job-boards.greenhouse.io/nubank': 'https://jobs.ashbyhq.com/nubank',
+    'www.brq.com/carreiras': 'https://brq.inhire.app/vagas',
+    'radixeng.com.br/pessoas-e-carreiras': 'https://radix.inhire.app/vagas',
+    'compassuol.gupy.io': 'https://aircompany.gupy.io/',
+  };
+  if (Object.hasOwn(destinos, chave)) return identificarOrigem(destinos[chave]);
+  if (chave === 'jobs.ashbyhq.com/nubank')
+    return { plataforma: 'ashby', identificador: 'nubank', url: 'https://jobs.ashbyhq.com/nubank' };
+  if (chave === 'jobs.gft.com/go/brazil/4412501')
+    return {
+      plataforma: 'successfactors',
+      identificador: '4412501',
+      url: 'https://jobs.gft.com/go/brazil/4412501/',
+    };
+  if (chave === 'www.accenture.com/br-pt/careers/jobsearch')
+    return {
+      plataforma: 'accenture',
+      identificador: 'br-pt',
+      url: 'https://www.accenture.com/br-pt/careers/jobsearch',
+    };
+  if (chave === 'www.serasaexperian.com.br/carreiras')
+    return {
+      plataforma: 'smartrecruiters',
+      identificador: 'Experian',
+      url: 'https://www.serasaexperian.com.br/carreiras',
+    };
+  if (chave === 'www.thoughtworks.com/pt-br/careers/jobs')
+    return {
+      plataforma: 'ashby',
+      identificador: 'thoughtworks',
+      url: 'https://www.thoughtworks.com/pt-br/careers/jobs',
+    };
   // O portal público e a API da Greenhouse colocam o identificador em posições diferentes.
   if (
     ['boards.greenhouse.io', 'job-boards.greenhouse.io', 'boards-api.greenhouse.io'].includes(
@@ -80,9 +121,16 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
   ) {
     return { plataforma: 'remotar', identificador: partes[1], url: url.toString() };
   }
-  // A página da Inmetrics e o portal geral da Gupy seguem caminhos diferentes na coleta.
-  if (dominio === 'inmetrics.gupy.io' && url.pathname === '/') {
-    return { plataforma: 'gupy', identificador: 'inmetrics', url: 'https://inmetrics.gupy.io/' };
+  // Cada página de empresa validada usa o mesmo leitor. O portal geral tem outro formato.
+  const subdominio = dominio.split('.')[0];
+  if (
+    dominio === subdominio + '.gupy.io' &&
+    !caminho &&
+    ['inmetrics', 'stefanini', 'aircompany', 'visagio', 'petros', 'globo', 'montreal'].includes(
+      subdominio,
+    )
+  ) {
+    return { plataforma: 'gupy', identificador: subdominio, url: 'https://' + dominio + '/' };
   }
   if (dominio === 'portal.gupy.io' && url.pathname.startsWith('/job-search/'))
     return { plataforma: 'gupy', identificador: null, url: url.toString() };
@@ -125,7 +173,9 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
     };
   }
   if (
-    ['mjv.inhire.app', 'dataside.inhire.app'].includes(dominio) &&
+    ['mjv.inhire.app', 'dataside.inhire.app', 'brq.inhire.app', 'radix.inhire.app'].includes(
+      dominio,
+    ) &&
     /^\/vagas\/?$/i.test(url.pathname)
   ) {
     return {

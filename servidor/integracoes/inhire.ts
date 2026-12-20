@@ -2,6 +2,7 @@
 import type { VagaColetada } from '../classificacao/classificador.ts';
 import { consultarDetalhes } from '../classificacao/classificador.ts';
 import { obterJson, registro, texto, guardar, modalidadeInformada } from './comum.ts';
+const empresasInhire = ['mjv', 'dataside', 'brq', 'radix'];
 // O endereço público combina o identificador da empresa, o código da vaga e um trecho do título.
 export function montarLinkInhire(id: string, titulo: string, identificador = 'mjv'): string {
   const trecho = titulo
@@ -12,7 +13,7 @@ export function montarLinkInhire(id: string, titulo: string, identificador = 'mj
     .replace(/\s+/g, '-')
     .toLowerCase();
   // Validamos os dados que entram no endereço antes de montar o link.
-  if (!['mjv', 'dataside'].includes(identificador) || !/^[a-z0-9-]{1,80}$/i.test(id) || !trecho)
+  if (!empresasInhire.includes(identificador) || !/^[a-z0-9-]{1,80}$/i.test(id) || !trecho)
     throw new Error('Identificador ou título InHire inválido para o link.');
   return `https://${identificador}.inhire.app/vagas/${id}/${trecho}`;
 }
@@ -23,8 +24,7 @@ export async function coletarInhire(
   identificador = 'mjv',
   tipos?: string[],
 ): Promise<VagaColetada[]> {
-  if (!['mjv', 'dataside'].includes(identificador))
-    throw new Error('Empresa InHire não reconhecida.');
+  if (!empresasInhire.includes(identificador)) throw new Error('Empresa InHire não reconhecida.');
   const base = 'https://api.inhire.app/job-posts/public/pages';
   const opcoes = { headers: { 'X-Tenant': identificador } };
   const dados = await obterJson(base, opcoes);
@@ -39,9 +39,8 @@ export async function coletarInhire(
     const id = texto(item['jobId']);
     if (!/^[a-z0-9-]{1,80}$/i.test(id)) throw new Error('Identificador InHire inválido.');
     // Consultamos detalhes quando o nível identificado no título faz parte das preferências.
-    if (consultarDetalhes(texto(item['displayName']), tipos)) {
-      if (++detalhes > 30)
-        throw new Error('A InHire excedeu 30 consultas de detalhes; divida a coleta em etapas.');
+    if (detalhes < 30 && consultarDetalhes(texto(item['displayName']), tipos)) {
+      detalhes++;
       item = await obterJson(`${base}/${id}`, opcoes);
       // Conferimos se a resposta detalhada pertence à oportunidade que foi solicitada.
       if (item['jobId'] !== id || item['status'] !== 'published')

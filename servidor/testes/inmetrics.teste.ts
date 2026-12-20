@@ -6,7 +6,12 @@ import test from 'node:test';
 import { classificar } from '../classificacao/classificador.ts';
 import { coletarVagas } from '../coleta/fontes.ts';
 import { identificarOrigem } from '../coleta/origem.ts';
-import { extrairListagemInmetrics } from '../integracoes/inmetrics.ts';
+import { extrairListagemEmpresaGupy } from '../integracoes/empresa-gupy.ts';
+
+// Estes cenários continuam verificando o subdomínio original com o leitor compartilhado.
+function extrairListagemInmetrics(html: string, empresa: string) {
+  return extrairListagemEmpresaGupy(html, empresa, 'inmetrics');
+}
 
 // Este auxiliar monta o HTML com os dados que o leitor espera encontrar na página.
 function pagina(dados: Record<string, unknown>, conteudo = ''): string {

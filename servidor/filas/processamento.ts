@@ -58,10 +58,20 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
 
     // Só uma coleta considerada completa permite registrar que um anúncio antigo deixou de aparecer.
     const completa =
-      ['inhire', 'compleo', 'capgemini', 'ibm', 'nttdata', 'lever', 'ciandt'].includes(
-        origem.plataforma,
-      ) ||
-      (origem.plataforma === 'gupy' && origem.identificador === 'inmetrics');
+      [
+        'inhire',
+        'compleo',
+        'capgemini',
+        'ibm',
+        'nttdata',
+        'lever',
+        'ciandt',
+        'accenture',
+        'smartrecruiters',
+        'successfactors',
+        'ashby',
+      ].includes(origem.plataforma) ||
+      (origem.plataforma === 'gupy' && !!origem.identificador);
     ({ lidas, novas } = await gravarVagas(
       ambiente.DB,
       tarefa.fonte_id,

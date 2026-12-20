@@ -31,6 +31,10 @@ function interpretarVagaLever(item: Record<string, unknown>, empresa: string): V
   return {
     idExterno: item['id'],
     titulo: item['text'],
+    ...(typeof item['createdAt'] === 'number' &&
+    Number.isFinite(new Date(item['createdAt']).getTime())
+      ? { publicadaEm: new Date(item['createdAt']).toISOString() }
+      : {}),
     empresa,
     url,
     localidade,

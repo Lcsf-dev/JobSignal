@@ -1,3 +1,7 @@
+import { coletarAccenture } from '../integracoes/accenture.ts';
+import { coletarSmartRecruiters } from '../integracoes/smartrecruiters.ts';
+import { coletarSuccessFactors } from '../integracoes/successfactors.ts';
+import { coletarAshby } from '../integracoes/ashby.ts';
 import { coletarVagasLever } from '../integracoes/lever.ts';
 import { coletarNttData } from '../integracoes/nttdata.ts';
 import { coletarRecrutai } from '../integracoes/recrutai.ts';
@@ -6,7 +10,7 @@ import { coletarGreenhouse } from '../integracoes/greenhouse.ts';
 import type { VagaColetada } from '../classificacao/classificador.ts';
 import { obterTexto } from './consultas.ts';
 import type { OrigemIdentificada } from './origem.ts';
-import { coletarInmetrics } from '../integracoes/inmetrics.ts';
+import { coletarEmpresaGupy } from '../integracoes/empresa-gupy.ts';
 import { coletarIbm } from '../integracoes/ibm.ts';
 import { coletarCapgemini } from '../integracoes/capgemini.ts';
 import { coletarCompleo } from '../integracoes/compleo.ts';
@@ -34,11 +38,17 @@ export async function coletarVagas(
   reservarBrowserRun?: ReservarBrowserRun,
   tipos?: string[],
 ): Promise<VagaColetada[]> {
-  // A página da Inmetrics usa uma leitura específica, embora o endereço pertença à Gupy.
-  if (origem.plataforma === 'gupy' && origem.identificador === 'inmetrics')
-    return coletarInmetrics(empresa, tipos);
+  // O portal geral não traz identificador. As páginas de empresas trazem o subdomínio.
+  if (origem.plataforma === 'gupy' && origem.identificador)
+    return coletarEmpresaGupy(empresa, origem.identificador, tipos);
   // A plataforma reconhecida no cadastro indica qual integração recebe a consulta.
   switch (origem.plataforma) {
+    case 'accenture':
+      return coletarAccenture(empresa);
+    case 'successfactors':
+      return coletarSuccessFactors(empresa, tipos);
+    case 'smartrecruiters':
+      return coletarSmartRecruiters(empresa, tipos);
     case 'inhire':
       return coletarInhire(empresa, origem.identificador ?? 'mjv', tipos);
     case 'compleo':
@@ -92,6 +102,7 @@ export async function coletarVagas(
   }
   // As integrações restantes dependem de um identificador extraído do endereço da fonte.
   if (!origem.identificador) throw new Error('Integração pendente para esta fonte.');
+  if (origem.plataforma === 'ashby') return coletarAshby(empresa, origem.identificador);
   if (origem.plataforma === 'recrutai') {
     return coletarRecrutai(empresa, origem.url, origem.identificador, tipos);
   }

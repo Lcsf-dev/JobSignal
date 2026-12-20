@@ -32,30 +32,31 @@ export interface ResultadoClassificacao {
 }
 
 // Usar o mesmo nível para coletar detalhes e classificar evita perder cargos novos.
-// Verificamos o título em ordem. O primeiro padrão reconhecido determina o nível.
-function nivel(titulo: string): TipoVaga | null {
+// Se um anúncio oferece vários níveis, preferimos o que está habilitado no perfil.
+function nivel(titulo: string, tipos: string[]): TipoVaga | null {
   if (/\b(tech(?:nical)?[ -]?(lead(?:er)?|lider)|lider(?:anca)? tecnic[oa])\b/.test(titulo))
     return 'lider_tecnico';
-  if (/\b(estagio|estagiari[oa]s?)\b/.test(titulo)) return 'estagio';
+  if (/\b(estagio|estagiari[oa]s?|interns?|internships?)\b/.test(titulo)) return 'estagio';
   if (/\btrainee\b/.test(titulo)) return 'trainee';
-  // Para júnior, distinguimos títulos de analista dos demais cargos.
+  const niveis: TipoVaga[] = [];
   if (/\b(junior|jr)\b/.test(titulo))
-    return /\b(analista|analyst)\b/.test(titulo) ? 'analista_junior' : 'junior';
-  if (/\b(senior|sr)\b/.test(titulo)) return 'senior';
-  if (/\b(pleno|plena|pl|mid[ -]level)\b/.test(titulo)) return 'pleno';
-  return null;
+    niveis.push(/\b(analista|analyst)\b/.test(titulo) ? 'analista_junior' : 'junior');
+  if (/\b(senior|sr)\b/.test(titulo)) niveis.push('senior');
+  if (/\b(pleno|plena|pl|mid(?:[ -]level)?)\b/.test(titulo)) niveis.push('pleno');
+  // O primeiro nível permite explicar o descarte se nenhum estiver selecionado.
+  return niveis.find((item) => tipos.includes(item)) ?? niveis[0] ?? null;
 }
 // Quando um portal separa lista e detalhes, o título ajuda a decidir quais páginas vale a pena abrir.
 export function consultarDetalhes(
   titulo: string,
   tipos = ['estagio', 'trainee', 'junior', 'analista_junior'],
 ) {
-  const tipo = nivel(normalizar(titulo));
+  const tipo = nivel(normalizar(titulo), tipos);
   return tipo !== null && tipos.includes(tipo);
 }
 // Estes padrões procuram sinais da área de tecnologia e restrições geográficas no texto.
 const areaTi =
-  /\b(ti|tech|techlead|technical lead|lider(?:anca)? tecnic[oa]|tecnic[oa] de sistemas|tecnologia|software|desenvolv\w*|programador\w*|programacao|frontend|front.end|backend|back.end|fullstack|full.stack|dados|data|bi|qa|testes?|suporte tecnico|infraestrutura|redes|seguranca da informacao|cyber|cloud|devops|sistemas|informatica|engenharia de software)\b/;
+  /\b(ti|it (?:intern(?:ship)?|trainee|analyst|support)|(?:intern(?:ship)?|trainee) in it|information technology|technology|developer|programmer|systems? analyst|tech|techlead|technical lead|lider(?:anca)? tecnic[oa]|tecnic[oa] de sistemas|tecnologia|software|desenvolv\w*|programador\w*|programacao|frontend|front.end|backend|back.end|fullstack|full.stack|dados|data|bi|qa|testes?|suporte tecnico|infraestrutura|redes|seguranca da informacao|cyber|cloud|devops|sistemas|informatica|engenharia de software)\b/;
 const brasil = /\b(brasil|brazil|br)\b/;
 const restricaoExterior =
   /\b(only in|only for|residents? of|somente residentes?|apenas residentes?)\b.{0,50}\b(portugal|usa|united states|europe|europa|canada|uk|reino unido)\b/;
@@ -99,7 +100,7 @@ export function classificar(
     };
   }
   // O título fornece o nível. Os outros dados ajudam a avaliar forma de trabalho e localização.
-  const tipo = nivel(titulo);
+  const tipo = nivel(titulo, tiposAtivos);
   const { modalidade, negaRemoto, noturna, ufs } = caracteristicas;
   // Uma modalidade explícita fora do perfil é motivo para descartar a vaga.
   if (modalidade && !perfil.modalidades.includes(modalidade)) {

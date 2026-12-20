@@ -6,6 +6,8 @@ export async function obterTexto(
   agente = 'JobSignal/1.0 (monitor pessoal de vagas)',
   opcoes: RequestInit = {},
   permitirRedirecionamento = true,
+  // Alguns quadros públicos entregam todas as descrições em uma única resposta.
+  limite = 1_000_000,
 ): Promise<string> {
   let endereco = new URL(url);
   const dominioOriginal = endereco.hostname;
@@ -51,11 +53,11 @@ export async function obterTexto(
       throw new Error(`Fonte respondeu HTTP ${resposta.status}.`);
     // Conferimos o tamanho antes e depois da leitura porque o servidor pode omitir o cabeçalho.
     const tamanho = Number(resposta.headers.get('content-length') || 0);
-    if (tamanho > 1_000_000)
-      throw new Error('Resposta maior que 1 MB; fonte precisa de paginação.');
+    if (tamanho > limite)
+      throw new Error(`Resposta maior que ${limite / 1_000_000} MB; fonte precisa de paginação.`);
     const texto = await resposta.text();
-    if (texto.length > 1_000_000)
-      throw new Error('Resposta maior que 1 MB; fonte precisa de paginação.');
+    if (texto.length > limite)
+      throw new Error(`Resposta maior que ${limite / 1_000_000} MB; fonte precisa de paginação.`);
     return texto;
   }
   throw new Error('A fonte excedeu o limite de redirecionamentos.');
