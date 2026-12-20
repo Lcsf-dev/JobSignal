@@ -125,6 +125,31 @@ test('recupera o agendamento de ontem sem retroagir após uma edição', () => {
 });
 // O endereço serve de entrada para os testes de cadastro e de limite de uso do navegador.
 const apinfo = { nome: 'APInfo', url: 'https://www.apinfo.com/apinfo/inc/list4.cfm' };
+
+// Simulamos as 42 fontes previstas, sem disparar consultas externas ou enviar mensagens reais.
+test('uma busca coloca todas as 42 fontes ativas na fila uma única vez', async (t) => {
+  const { api, banco, fila } = simular(t);
+  banco.exec('UPDATE fontes SET ativa=1');
+  const total = banco.prepare('SELECT count(*) AS n FROM fontes').get().n;
+  for (let i = total; i < 42; i++) {
+    banco
+      .prepare(
+        "INSERT INTO fontes(nome,url,plataforma,ativa,estado) VALUES('Empresa',?,'lever',1,'ativa')",
+      )
+      .run('https://jobs.lever.co/empresa' + i);
+  }
+  assert.equal((await api('executar', 'POST'))[0], 202);
+  assert.equal(fila.length, 42);
+  assert.equal(new Set(fila.map((item) => item.body.tarefaId)).size, 42);
+  assert.equal(
+    banco.prepare("SELECT count(*) AS n FROM tarefas WHERE estado='enfileirada'").get().n,
+    42,
+  );
+});
+// O ID muda quando uma migração inclui empresas antes dos dados deste teste.
+function idApinfo(banco: DatabaseSync) {
+  return banco.prepare('SELECT id FROM fontes WHERE url=?').get(apinfo.url)?.id;
+}
 // Exercitamos a proteção da API e o reaproveitamento de uma fonte removida.
 test('bloqueia o acesso sem chave e permite reativar a mesma fonte', async (t) => {
   const { api, ambiente, banco } = simular(t);
@@ -134,11 +159,56 @@ test('bloqueia o acesso sem chave e permite reativar a mesma fonte', async (t) =
   );
   assert.equal((await api('fontes', 'POST', apinfo))[0], 201);
   assert.equal((await api('fontes', 'POST', apinfo))[0], 409);
-  await api('fontes/2', 'DELETE');
-  assert.equal((await api('fontes'))[1].length, 1);
+  const id = idApinfo(banco);
+  await api('fontes/' + id, 'DELETE');
+  assert.equal((await api('fontes?nome=APInfo'))[1].length, 0);
   assert.equal((await api('fontes', 'POST', apinfo))[0], 201);
-  assert.equal(banco.prepare('SELECT ativa FROM fontes WHERE id=2').get().ativa, 1);
+  assert.equal(banco.prepare('SELECT ativa FROM fontes WHERE id=?').get(id).ativa, 1);
 });
+// A mesma oportunidade pode passar a atender ao perfil sem receber outro ID no histórico.
+test('uma nova busca relê as preferências e conserva a candidatura e a data de publicação', async (t) => {
+  const { banco, api, executarTarefa } = simular(t);
+  banco.exec("UPDATE fontes SET ativa=1 WHERE identificador='stone'");
+  let publicada = '2026-12-05T12:00:00Z';
+  globalThis.fetch = async () =>
+    Response.json({
+      jobs: [
+        {
+          id: 123,
+          title: 'Desenvolvimento Full Stack Pleno',
+          location: { name: 'Híbrido · Rio de Janeiro · Brasil' },
+          first_published: publicada,
+          absolute_url: 'https://job-boards.greenhouse.io/stone/jobs/123',
+        },
+      ],
+      meta: { total: 1 },
+    });
+  const pesquisar = async (tipos: string[], modalidades: string[], estados: string[]) => {
+    banco
+      .prepare('UPDATE configuracao SET tipos=?,perfil=?')
+      .run(JSON.stringify(tipos), JSON.stringify({ modalidades, estados, noturnas: false }));
+    assert.equal((await api('executar', 'POST'))[0], 202);
+    assert.equal(await executarTarefa(), 'confirmada');
+    return banco.prepare("SELECT * FROM vagas WHERE id_externo='123'").get();
+  };
+  const primeira = await pesquisar(['junior'], ['remoto'], []);
+  assert.equal(primeira.classificacao, 'descartada');
+  assert.equal((await pesquisar(['pleno'], ['hibrido'], ['SP'])).classificacao, 'descartada');
+  const compativel = await pesquisar(['pleno'], ['hibrido'], ['RJ']);
+  assert.equal(compativel.classificacao, 'elegivel');
+  assert.equal(
+    (await api('vagas/' + compativel.id, 'PATCH', { acompanhamento: 'candidatura' }))[0],
+    200,
+  );
+  publicada = '';
+  const ultima = await pesquisar(['junior'], ['presencial'], ['SP']);
+  assert.equal(ultima.id, primeira.id);
+  assert.equal(ultima.publicada_em, '2026-12-05T12:00:00.000Z');
+  assert.equal(ultima.acompanhamento, 'candidatura');
+  assert.ok(ultima.arquivada_em);
+  assert.equal(banco.prepare('SELECT count(*) n FROM vagas').get().n, 1);
+});
+
 // O primeiro grupo indica como terminou o filtro. Só o segundo contém as vagas filtradas.
 function respostaApinfo(estado: string, cartoes: string[] = []) {
   return Response.json({
@@ -164,24 +234,30 @@ test('APInfo grava a vaga filtrada e preserva os dados quando o portal limita a 
       return respostaApinfo('pronto', [cartao]);
     },
   };
-  assert.equal((await api('executar?fonte=2', 'POST'))[0], 202);
+  assert.equal((await api('executar?fonte=' + idApinfo(banco), 'POST'))[0], 202);
   assert.equal(await executarTarefa(), 'confirmada');
-  const anterior = banco.prepare('SELECT * FROM vagas WHERE fonte_id=2').get();
+  const anterior = banco.prepare('SELECT * FROM vagas WHERE fonte_id=?').get(idApinfo(banco));
   assert.equal(anterior.id_externo, '123');
   assert.equal(anterior.modalidade, 'remoto');
 
   // Simulamos outra rodada sem aguardar o intervalo real do navegador.
   banco.exec('UPDATE browser_run_rate_limit SET proxima_chamada_em=0');
   ambiente.BROWSER.quickAction = async () => respostaApinfo('limite');
-  assert.equal((await api('executar?fonte=2', 'POST'))[0], 202);
+  assert.equal((await api('executar?fonte=' + idApinfo(banco), 'POST'))[0], 202);
   assert.equal(await executarTarefa(), 'confirmada');
   assert.equal(fila.length, 0);
   const tarefa = banco.prepare('SELECT * FROM tarefas ORDER BY id DESC LIMIT 1').get();
   assert.equal(tarefa.estado, 'erro_final');
   assert.equal(tarefa.tentativas, 1);
   assert.match(tarefa.erro, /limite temporário/);
-  assert.deepEqual(banco.prepare('SELECT * FROM vagas WHERE fonte_id=2').get(), anterior);
-  assert.equal(banco.prepare('SELECT total_vagas FROM fontes WHERE id=2').get().total_vagas, 1);
+  assert.deepEqual(
+    banco.prepare('SELECT * FROM vagas WHERE fonte_id=?').get(idApinfo(banco)),
+    anterior,
+  );
+  assert.equal(
+    banco.prepare('SELECT total_vagas FROM fontes WHERE id=?').get(idApinfo(banco)).total_vagas,
+    1,
+  );
 });
 
 test('APInfo diferencia resultado vazio, página incompleta e recarga do navegador', async () => {
@@ -212,7 +288,7 @@ test('a cota esgotada termina a busca e libera a próxima, inclusive em pausa', 
   ambiente.BROWSER = {
     quickAction: async () => new Response('Browser time limit exceeded for today', { status: 429 }),
   };
-  assert.equal((await api('executar?fonte=2', 'POST'))[0], 202);
+  assert.equal((await api('executar?fonte=' + idApinfo(banco), 'POST'))[0], 202);
   assert.equal(await executarTarefa(), 'confirmada');
   assert.equal(fila.length, 0);
   const estado = (await api('estado'))[1];
