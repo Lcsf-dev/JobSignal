@@ -67,9 +67,9 @@ export async function distribuirPendencias(ambiente: Ambiente) {
  OR (estado='enfileirada' AND COALESCE(enfileirada_em,'')<datetime('now','-20 minutes'))
  OR (estado='erro' AND COALESCE(concluida_em,'')<datetime('now','-5 minutes'))`,
   ).run();
-  // Selecionamos até 25 pendências por vez, começando pelas mais antigas.
+  // O cadastro ampliado cabe em um lote da fila. A atualização usa uma única consulta D1.
   const tarefas = await ambiente.DB.prepare(
-    `SELECT id FROM tarefas WHERE estado = 'pendente' ORDER BY id LIMIT 25`,
+    `SELECT id FROM tarefas WHERE estado = 'pendente' ORDER BY id LIMIT 100`,
   ).all<{ id: number }>();
   if (!tarefas.results.length) return;
   try {
@@ -77,13 +77,12 @@ export async function distribuirPendencias(ambiente: Ambiente) {
     await ambiente.FILA.sendBatch(
       tarefas.results.map((tarefa) => ({ body: { tarefaId: tarefa.id } })),
     );
-    await ambiente.DB.batch(
-      tarefas.results.map((tarefa) =>
-        ambiente.DB.prepare(
-          `UPDATE tarefas SET estado = 'enfileirada', enfileirada_em=CURRENT_TIMESTAMP WHERE id = ? AND estado = 'pendente'`,
-        ).bind(tarefa.id),
-      ),
-    );
+    await ambiente.DB.prepare(
+      `UPDATE tarefas SET estado = 'enfileirada', enfileirada_em=CURRENT_TIMESTAMP
+       WHERE estado='pendente' AND id IN (SELECT value FROM json_each(?))`,
+    )
+      .bind(JSON.stringify(tarefas.results.map((tarefa) => tarefa.id)))
+      .run();
   } catch (erro) {
     console.error('Falha ao enfileirar tarefas', erro);
   }

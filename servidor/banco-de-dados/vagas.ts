@@ -28,63 +28,57 @@ export async function gravarVagas(
     );
     return { ...vaga, ...caracteristicas, ...resultado };
   });
-  // Cada lote é uma transação. A primeira operação identifica as inclusões reais.
-  // A segunda atualiza apenas registros já conhecidos, inclusive se voltaram a abrir.
+  // O D1 lê cada item da lista com json_each. Assim, 50 vagas usam duas instruções SQL,
+  // mesmo quando o quadro tem centenas de anúncios e o Worker precisa dividir o trabalho.
   let novas = 0;
-  // Dividimos uma lista grande em lotes para limitar o número de comandos por chamada.
   for (let inicio = 0; inicio < registros.length; inicio += 50) {
-    const lote = registros.slice(inicio, inicio + 50);
-    // Cada vaga produz dois comandos. O primeiro tenta criar o registro e o segundo atualiza os dados.
-    const comandos = lote.flatMap((vaga) => [
+    const lote = JSON.stringify(
+      registros.slice(inicio, inicio + 50).map((vaga) => ({
+        id: vaga.idExterno,
+        titulo: vaga.titulo,
+        empresa: vaga.empresa,
+        url: vaga.url,
+        localidade: vaga.localidade,
+        tipo: vaga.tipo,
+        classificacao: vaga.classificacao,
+        motivo: vaga.motivo,
+        publicada: vaga.publicadaEm,
+        marcadores: vaga.marcadores.join(','),
+        modalidade: vaga.modalidade,
+        noturna: Number(vaga.noturna),
+        estados: vaga.ufs.join(','),
+      })),
+    );
+    // A primeira instrução conta apenas inclusões. As duas fazem parte da mesma transação.
+    const [inclusao] = await banco.batch([
       banco
         .prepare(
           `INSERT INTO vagas
- (fonte_id,id_externo,titulo,empresa,url,localidade,tipo,classificacao,motivo,publicada_em,marcadores)
- VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(fonte_id,id_externo) DO NOTHING`,
+          (fonte_id,id_externo,titulo,empresa,url,localidade,tipo,classificacao,motivo,publicada_em,marcadores)
+         SELECT ?, value->>'id', value->>'titulo', value->>'empresa', value->>'url',
+           value->>'localidade', value->>'tipo', value->>'classificacao', value->>'motivo',
+           value->>'publicada', value->>'marcadores'
+         FROM json_each(?) WHERE true
+         ON CONFLICT(fonte_id,id_externo) DO NOTHING`,
         )
-        .bind(
-          fonte,
-          vaga.idExterno,
-          vaga.titulo,
-          vaga.empresa,
-          vaga.url,
-          vaga.localidade,
-          vaga.tipo,
-          vaga.classificacao,
-          vaga.motivo,
-          vaga.publicadaEm ?? null,
-          vaga.marcadores.join(','),
-        ),
-      // Quando a vaga reaparece, atualizamos os dados coletados sem apagar as ações da pessoa.
+        .bind(fonte, lote),
+      // Mantemos candidatura, interesse, leitura e notificações ao atualizar uma vaga conhecida.
       banco
         .prepare(
-          `UPDATE vagas SET modalidade=?,noturna=?,estados=?,titulo=?,empresa=?,url=?,localidade=?,publicada_em=COALESCE(?,publicada_em),
- tipo=?,classificacao=?,motivo=?,marcadores=?,ultima_confirmacao=CURRENT_TIMESTAMP,ausencias=0,encerrada_em=NULL
- WHERE fonte_id=? AND id_externo=?`,
+          `UPDATE vagas SET
+          titulo=item.value->>'titulo', empresa=item.value->>'empresa', url=item.value->>'url',
+          localidade=item.value->>'localidade', tipo=item.value->>'tipo',
+          classificacao=item.value->>'classificacao', motivo=item.value->>'motivo',
+          publicada_em=coalesce(item.value->>'publicada', publicada_em),
+          marcadores=item.value->>'marcadores', modalidade=item.value->>'modalidade',
+          noturna=item.value->>'noturna', estados=item.value->>'estados',
+          ultima_confirmacao=CURRENT_TIMESTAMP, ausencias=0, encerrada_em=NULL
+         FROM json_each(?) AS item
+         WHERE vagas.fonte_id=? AND vagas.id_externo=item.value->>'id'`,
         )
-        .bind(
-          vaga.modalidade,
-          Number(vaga.noturna),
-          vaga.ufs.join(','),
-          vaga.titulo,
-          vaga.empresa,
-          vaga.url,
-          vaga.localidade,
-          vaga.publicadaEm ?? null,
-          vaga.tipo,
-          vaga.classificacao,
-          vaga.motivo,
-          vaga.marcadores.join(','),
-          fonte,
-          vaga.idExterno,
-        ),
+        .bind(lote, fonte),
     ]);
-    const resultados = await banco.batch(comandos);
-    // Em cada par, só o comando de índice par é uma tentativa de inclusão e pode contar como vaga nova.
-    novas += resultados.reduce(
-      (soma, item, indice) => soma + (indice % 2 === 0 ? item.meta.changes : 0),
-      0,
-    );
+    novas += inclusao.meta.changes;
   }
   // Listagens parciais e consultas com erro nunca devem encerrar oportunidades.
   if (listaCompleta) {
