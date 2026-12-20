@@ -549,12 +549,12 @@ test('Capgemini usa o portal após 403 sem duplicar vagas nem contar ausências'
     const inicio = Number(endereco.searchParams.get('startrow'));
     chamadas.push(idioma + '-' + inicio);
     const faixa =
-      idioma === 'en_US'
+      idioma !== 'pt_BR'
         ? 'Results 1 to 1 of 1'
         : inicio
           ? 'resultados 2 a 2 de 2'
           : 'resultados 1 a 1 de 2';
-    const id = idioma === 'en_US' || inicio ? 3 : 1;
+    const id = idioma === 'en_GB' ? 4 : idioma === 'en_US' || inicio ? 3 : 1;
     return new Response(
       '<table id="searchresults" aria-label="' +
         faixa +
@@ -564,22 +564,23 @@ test('Capgemini usa o portal após 403 sem duplicar vagas nem contar ausências'
     );
   };
   await consultar();
-  assert.deepEqual(chamadas, ['pt_BR-0', 'pt_BR-1', 'en_US-0']);
+  assert.deepEqual(chamadas, ['pt_BR-0', 'pt_BR-1', 'en_US-0', 'en_GB-0']);
   const listar = () =>
     banco.prepare('SELECT * FROM vagas WHERE fonte_id=? ORDER BY id_externo').all(fonte);
   const vagas = listar();
   assert.deepEqual(
     vagas.map((v) => v.id_externo),
-    ['api-1', 'api-2', 'portal:3'],
+    ['api-1', 'api-2', 'portal:3', 'portal:4'],
   );
   assert.equal(vagas[0].acompanhamento, 'interesse');
   assert.equal(vagas[1].ausencias, 0);
   assert.equal(vagas[2].modalidade, 'remoto');
-  globalThis.fetch = async () => Response.json({ count: 2, data: [anuncio(1), anuncio(3)] });
+  globalThis.fetch = async () =>
+    Response.json({ count: 3, data: [anuncio(1), anuncio(3), anuncio(4)] });
   await consultar();
   assert.deepEqual(
     listar().map((v) => v.id_externo),
-    ['api-1', 'api-2', 'portal:3'],
+    ['api-1', 'api-2', 'portal:3', 'portal:4'],
   );
   assert.equal(listar()[1].ausencias, 1);
 });

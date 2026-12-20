@@ -15,8 +15,8 @@ const portal = 'https://careers.capgemini.com';
 
 async function coletarPortal(empresa: string, tipos?: string[]) {
   const vagas = new Map<string, VagaColetada>();
-  // O filtro de país é o mesmo, mas os dois idiomas têm anúncios diferentes.
-  for (const idioma of ['pt_BR', 'en_US']) {
+  // A versão britânica também publica vagas brasileiras que não aparecem na americana.
+  for (const idioma of ['pt_BR', 'en_US', 'en_GB']) {
     const pagina = new URL('/search/?q=&optionsFacetsDD_country=BR', portal);
     pagina.searchParams.set('locale', idioma);
     const anuncios = new Map<string, VagaColetada>();
