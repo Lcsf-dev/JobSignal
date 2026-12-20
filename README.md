@@ -99,7 +99,7 @@ A pesquisa em **Vagas** refina os resultados disponíveis. Ela não muda os avis
 
 ## 🔗 Fontes e critérios
 
-Cadastre a página de listagem de vagas de uma fonte compatível. O projeto possui adaptadores para Greenhouse, Lever, Recrut.ai, CI&T, CWI, Remotar, Gupy, InfoJobs, Catho, APInfo, Nerdin, GeekHunter, Vagas.com, NTT DATA, MJV e Dataside (InHire), EBIX (Compleo), Capgemini, IBM e Foursys.
+Cadastre a página de listagem de uma fonte compatível. Para saber quais endereços usar e como as vagas são selecionadas, consulte o [mapa das empresas e integrações](documentacao/fontes-e-classificacao.md#empresas-da-migração-0013). O monitoramento lê os níveis, as modalidades, os estados e o turno salvos em **Preferências**. Os filtros temporários das listas só afetam a visualização.
 
 Uma URL sem integração reconhecida fica pendente. Se a coleta falhar, confira o **Histórico de buscas**. O [guia de fontes](documentacao/fontes-e-classificacao.md) detalha como cada portal é consultado, quando uma lista vazia é válida e quais limites se aplicam às buscas.
 
@@ -115,7 +115,7 @@ O envio por OAuth 2.0 também é suportado quando os segredos `GMAIL_CLIENT_ID`,
 
 ## Atualização de instalações existentes
 
-O Wrangler lê `migracoes/`. Os nomes de 0001 a 0010 foram preservados para manter o histórico do D1. Confira se as pendências correspondem à instalação. A migração 0011 acrescenta leitura, ausência de vagas e recuperação da fila. A 0012 salva o perfil de trabalho e as características das vagas. Aplique as migrações antes de iniciar a nova versão. As colunas dos anúncios existentes são preenchidas nas próximas coletas.
+O Wrangler lê `migracoes/`. Os nomes de 0001 a 0010 foram preservados para manter o histórico do D1. Confira se as pendências correspondem à instalação. A migração 0011 acrescenta leitura, ausência de vagas e recuperação da fila. A 0012 salva o perfil de trabalho e as características das vagas. A [migração 0013](migracoes/0013_empresas.sql) inclui ou reaproveita 22 fontes sem redefinir horários, preferências ou candidaturas. Programe a atualização do Worker junto com a migração, fora do horário das buscas. As colunas dos anúncios existentes são preenchidas nas próximas coletas.
 
 ## ☁️ Publicação
 

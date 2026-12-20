@@ -92,9 +92,10 @@ Uma migração é um conjunto de instruções SQL que muda a estrutura ou os reg
 | [0007](../migracoes/0007_nttdata_portal_atual.sql) | Atualiza o cadastro da NTT DATA para o endereço do portal de vagas. | [Leitura da NTT DATA](../servidor/integracoes/nttdata.ts) |
 | [0008](../migracoes/0008_reserva_envio_email.sql) | Associa uma vaga à execução que reservou seu envio para reduzir duplicações. | [Reserva das notificações](../servidor/notificacoes/alertas.ts) |
 | [0009](../migracoes/0009_credencial_email.sql) | Guarda a senha cifrada e o vetor de inicialização. A chave para decifrá-la fica no Worker. | [Credenciais](../servidor/seguranca/credenciais-de-envio.ts) |
-| [0010](../migracoes/0010_inmetrics.sql) | Cadastra ou reativa a fonte da Inmetrics. | [Leitura da Inmetrics](../servidor/integracoes/inmetrics.ts) |
+| [0010](../migracoes/0010_inmetrics.sql) | Cadastra ou reativa a fonte da Inmetrics. | [Leitura da Inmetrics](../servidor/integracoes/empresa-gupy.ts) |
 | [0011](../migracoes/0011_monitoramento.sql) | Registra visualização, ausências e encerramento de anúncios. Também ajuda a recuperar tarefas interrompidas. | [Gravação das vagas](../servidor/banco-de-dados/vagas.ts) |
 | [0012](../migracoes/0012_perfil.sql) | Guarda o perfil escolhido e as informações de modalidade, turno e estados de cada vaga. | [Leitura do perfil](../servidor/classificacao/perfil.ts) |
+| [0013](../migracoes/0013_empresas.sql) | Inclui ou reativa as 22 empresas monitoradas e mantém o histórico dos cadastros reaproveitados. | [Plataformas e limites](fontes-e-classificacao.md#empresas-da-migração-0013) |
 
 ## Como investigar uma falha
 
