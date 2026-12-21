@@ -5,7 +5,10 @@ export async function coletarCapgemini(empresa: string, tipos?: string[]) {
   try {
     return await coletarApi(empresa);
   } catch (erro) {
-    if (!(erro instanceof Error) || erro.message !== 'Fonte respondeu HTTP 403.') throw erro;
+    if (!(erro instanceof Error || erro instanceof DOMException)) throw erro;
+    const tempoEsgotado =
+      erro.name === 'TimeoutError' || erro.message === 'The operation was aborted due to timeout';
+    if (!tempoEsgotado && erro.message !== 'Fonte respondeu HTTP 403.') throw erro;
     // A lista do portal pode ter cobertura diferente da API. Não contar ausências.
     return Object.assign(await coletarPortal(empresa, tipos), { parcial: true });
   }

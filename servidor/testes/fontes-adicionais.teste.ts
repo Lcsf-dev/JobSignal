@@ -251,6 +251,50 @@ test('Capgemini rejeita país incorreto, página repetida, resposta incompleta e
   }
 });
 
+test('Capgemini usa o portal se a API exceder o prazo e mantém a falha se o portal também expirar', async () => {
+  const origem = identificarOrigem(enderecos.capgemini);
+  const consultar = () => coletarVagas(origem, 'CAP');
+  const tempoEsgotado = new DOMException(
+    'The operation was aborted due to timeout',
+    'TimeoutError',
+  );
+  const chamadas: string[] = [];
+  await simular(
+    async (entrada) => {
+      const url = endereco(entrada);
+      if (url.hostname === 'cg-jobstream-api.azurewebsites.net') throw tempoEsgotado;
+      assert.equal(url.hostname, 'careers.capgemini.com');
+      chamadas.push(url.searchParams.get('locale')!);
+      if (chamadas.length > 1) return new Response('<div id="noresults"></div>');
+      return new Response(
+        '<table id="searchresults" aria-label="resultados 1 a 1 de 1">' +
+          '<tr class="data-row"><a href="/job/Analista/123/">Analista</a>' +
+          '<span class="jobLocation">Barueri, BR</span></tr></table>',
+      );
+    },
+    async () => {
+      const vagas = await consultar();
+      assert.equal(vagas.parcial, true);
+      assert.deepEqual(
+        vagas.map((vaga) => vaga.idExterno),
+        ['portal:123'],
+      );
+      assert.deepEqual(chamadas, ['pt_BR', 'en_US', 'en_GB']);
+    },
+  );
+  const falhaPortal = new DOMException('Tempo esgotado no portal', 'TimeoutError');
+  await simular(
+    async (entrada) => {
+      if (endereco(entrada).hostname === 'cg-jobstream-api.azurewebsites.net')
+        throw new Error(tempoEsgotado.message);
+      throw falhaPortal;
+    },
+    async () => {
+      await assert.rejects(consultar(), (erro) => erro === falhaPortal);
+    },
+  );
+});
+
 // O início e a quantidade controlam quais itens aparecem na página simulada da IBM.
 function respostaIbm(inicio: number, quantidade: number, pais = 'Brazil') {
   return {
