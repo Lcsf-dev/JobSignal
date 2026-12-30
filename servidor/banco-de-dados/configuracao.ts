@@ -28,8 +28,18 @@ export async function sincronizarFontes(ambiente: Ambiente): Promise<void> {
         atualizacoes.push(
           ambiente.DB.prepare(
             `UPDATE fontes SET plataforma=?,identificador=?,ativa=1,estado='ativa'
- WHERE id=? AND plataforma='pendente' AND estado='integracao_pendente'`,
-          ).bind(origem.plataforma, origem.identificador, fonte.id),
+ WHERE id=? AND plataforma='pendente' AND estado='integracao_pendente'
+ AND NOT EXISTS (
+   SELECT 1 FROM fontes f WHERE f.estado<>'excluida' AND f.plataforma=? AND f.identificador=?
+   AND f.plataforma IN ('gupy','inhire','ashby','greenhouse','jobposting')
+ )`,
+          ).bind(
+            origem.plataforma,
+            origem.identificador,
+            fonte.id,
+            origem.plataforma,
+            origem.identificador,
+          ),
         );
       }
     } catch (erro) {

@@ -1,8 +1,60 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync, readdirSync } from 'node:fs';
 import { identificarOrigem } from '../coleta/origem.ts';
 import { coletarVagas } from '../coleta/fontes.ts';
 import { classificar } from '../classificacao/classificador.ts';
+
+test('as migrações acrescentam dez fontes a um cadastro com iFood, Wellhub e Nubank, mantendo o perfil e o histórico', (t) => {
+  const banco = new DatabaseSync(':memory:');
+  t.after(() => banco.close());
+  for (const nome of readdirSync('migracoes')
+    .filter((n) => n.endsWith('.sql') && n < '0014')
+    .sort())
+    banco.exec(readFileSync('migracoes/' + nome, 'utf8'));
+  banco.exec(`INSERT INTO fontes(nome,url,plataforma,identificador,ativa,estado)
+ VALUES('iFood','https://job-boards.greenhouse.io/ifoodcarreiras?utm_source=site','greenhouse','ifoodcarreiras',0,'pausada');
+ INSERT INTO vagas(fonte_id,id_externo,titulo,empresa,url,classificacao,motivo,acompanhamento)
+ SELECT id,'91','Desenvolvedor','iFood','https://job-boards.greenhouse.io/ifoodcarreiras/jobs/91','pendente','Teste','interesse' FROM fontes WHERE nome='iFood';`);
+  const perfil = banco.prepare('SELECT * FROM configuracao').get();
+  const antes = banco.prepare('SELECT COUNT(*) AS n FROM fontes').get().n;
+  const incluir = readFileSync('migracoes/0015_portais_tecnologia.sql', 'utf8');
+  banco.exec(readFileSync('migracoes/0014_detalhes_vagas.sql', 'utf8'));
+  banco.exec(incluir);
+  banco.exec(incluir);
+  const depois = banco.prepare('SELECT * FROM fontes').all();
+  assert.equal(depois.length, antes + 10);
+  assert.equal(depois.find((f) => f.nome === 'iFood').ativa, 0);
+  assert.equal(banco.prepare('SELECT acompanhamento FROM vagas').get().acompanhamento, 'interesse');
+  assert.deepEqual(banco.prepare('SELECT * FROM configuracao').get(), perfil);
+  assert.equal(banco.prepare('PRAGMA foreign_key_check').all().length, 0);
+  const portais = [
+    'https://asaas.gupy.io/',
+    'https://carreirasomie.gupy.io/',
+    'https://carreira.inhire.com.br/carreiras-olist/',
+    'https://www.nuvemshop.com.br/trabalhe-na-nuvemshop',
+    'https://carreira.inhire.com.br/carreiras/contabilizei/',
+    'https://carreiras.quintoandar.com.br/vagas-abertas/',
+    'https://job-boards.greenhouse.io/ifoodcarreiras',
+    'https://nu.com/pt/carreiras/departamentos/engineering',
+    'https://job-boards.greenhouse.io/gympass?departments%5B%5D=4007021002',
+    'https://lp.cloudwalk.io/jobs',
+    'https://jobs.ashbyhq.com/docplanner',
+    'https://jobs.ashbyhq.com/doctoralia-brasil',
+    'https://gaudium.gupy.io/',
+    'https://www.rdstation.com/trabalhe-conosco/',
+  ];
+  for (const url of portais) {
+    const alvo = identificarOrigem(url);
+    assert.notEqual(alvo.plataforma, 'pendente', url);
+    const cadastradas = depois.filter(
+      (f) => f.identificador === alvo.identificador && f.plataforma === alvo.plataforma,
+    );
+    assert.equal(cadastradas.length, 1, url);
+    assert.deepEqual(identificarOrigem(cadastradas[0].url), alvo);
+  }
+});
 
 test('CloudWalk valida a quantidade e usa a modalidade e o código da vaga compartilhada', async (t) => {
   const origem = identificarOrigem('https://lp.cloudwalk.io/jobs');

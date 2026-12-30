@@ -126,26 +126,127 @@ test('recupera o agendamento de ontem sem retroagir após uma edição', () => {
 // O endereço serve de entrada para os testes de cadastro e de limite de uso do navegador.
 const apinfo = { nome: 'APInfo', url: 'https://www.apinfo.com/apinfo/inc/list4.cfm' };
 
-// Simulamos as 42 fontes previstas, sem disparar consultas externas ou enviar mensagens reais.
-test('uma busca coloca todas as 42 fontes ativas na fila uma única vez', async (t) => {
-  const { api, banco, fila } = simular(t);
-  banco.exec('UPDATE fontes SET ativa=1');
-  const total = banco.prepare('SELECT count(*) AS n FROM fontes').get().n;
-  for (let i = total; i < 42; i++) {
+test('o relógio retira vagas vencidas mesmo com a busca pausada e preserva prazos desconhecidos', async (t) => {
+  const { banco, ambiente, fila, api } = simular(t);
+  banco.exec('UPDATE configuracao SET pausado=1');
+  for (const [id, prazo] of [
+    ['1', '2000-01-01T00:00:00.000Z'],
+    ['2', null],
+  ]) {
     banco
       .prepare(
-        "INSERT INTO fontes(nome,url,plataforma,ativa,estado) VALUES('Empresa',?,'lever',1,'ativa')",
+        `INSERT INTO vagas(fonte_id,id_externo,titulo,empresa,url,classificacao,motivo,inscricoes_ate)
+      SELECT id,?,'Estágio em TI',nome,url || 'jobs/' || ?,'elegivel','Teste',?
+      FROM fontes WHERE identificador='asaas'`,
       )
-      .run('https://jobs.lever.co/empresa' + i);
+      .run(id, id, prazo);
   }
-  assert.equal((await api('executar', 'POST'))[0], 202);
-  assert.equal(fila.length, 42);
-  assert.equal(new Set(fila.map((item) => item.body.tarefaId)).size, 42);
-  assert.equal(
-    banco.prepare("SELECT count(*) AS n FROM tarefas WHERE estado='enfileirada'").get().n,
-    42,
+  await aplicacao.scheduled({ scheduledTime: Date.now() }, ambiente);
+  assert.equal(fila.length, 0);
+  assert.deepEqual(
+    (await api('vagas'))[1].map((v) => v.id_externo),
+    ['2'],
+  );
+  assert.deepEqual(
+    (await api('vagas?encerradas=1'))[1].map((v) => v.id_externo),
+    ['1'],
   );
 });
+
+test('os novos quadros integram fila, filtros, prazos e histórico sem encerrar vagas após erro', async (t) => {
+  const { banco, api, executarTarefa } = simular(t);
+  banco.exec("UPDATE fontes SET ativa=1 WHERE identificador='quintoandar'");
+  const alias = await api('fontes', 'POST', {
+    nome: 'Doctoralia',
+    url: 'https://jobs.ashbyhq.com/doctoralia-brasil/',
+  });
+  assert.equal(alias[0], 409);
+  // Um endereço alternativo cadastrado antes da integração também não deve criar outra tarefa.
+  banco.exec(`INSERT INTO fontes(nome,url,plataforma,ativa,estado)
+    VALUES('Doctoralia','https://jobs.ashbyhq.com/doctoralia-brasil','pendente',0,'integracao_pendente')`);
+  let estado = 'normal';
+  globalThis.fetch = async () => {
+    if (estado === 'falha') return new Response('Limite', { status: 429 });
+    const jobs =
+      estado === 'vazio'
+        ? []
+        : [1, 2, 3].map((id) => ({
+            id,
+            absolute_url:
+              'https://job-boards.greenhouse.io/quintoandar/jobs/' + id + '?utm_source=teste',
+            title: 'Analista de Sistemas Junior',
+            content: 'Requisitos: desenvolvimento com SQL e Java. Benefícios: Bolsa de R$ 1.600,00',
+            metadata: [{ name: 'Tipo de contrato', value: 'CLT' }],
+            application_deadline: id === 3 ? '2000-01-01' : '2099-12-31',
+            location: { name: id === 2 ? 'Híbrido · RJ' : 'Remoto · Brasil' },
+          }));
+    return Response.json({ jobs, meta: { total: jobs.length } });
+  };
+  let momento = Date.now();
+  t.mock.method(Date, 'now', () => ++momento);
+  const buscar = async () => {
+    assert.equal((await api('executar', 'POST'))[0], 202);
+    assert.equal(await executarTarefa(), 'confirmada');
+  };
+  await buscar();
+  const inicial = (await api('vagas'))[1];
+  assert.equal(banco.prepare("SELECT ativa FROM fontes WHERE nome='Doctoralia'").get().ativa, 0);
+  assert.equal(inicial.length, 1);
+  assert.equal(inicial[0].contratacao, 'CLT');
+  assert.equal(inicial[0].tecnologias, 'SQL, Java');
+  assert.equal(inicial[0].remuneracao, 'R$ 1.600,00');
+  assert.ok(inicial[0].requisitos.includes('desenvolvimento'));
+  assert.ok(inicial[0].descricao.includes('Benefícios'));
+  assert.equal(inicial[0].inscricoes_ate, '2100-01-01T02:59:59.000Z');
+  assert.equal(inicial[0].url, 'https://job-boards.greenhouse.io/quintoandar/jobs/1');
+  banco
+    .prepare('UPDATE configuracao SET perfil=?')
+    .run(JSON.stringify({ modalidades: ['remoto', 'hibrido'], estados: ['RJ'], noturnas: false }));
+  await buscar();
+  assert.deepEqual(
+    (await api('vagas?ordem=modalidade'))[1].map((v) => v.modalidade),
+    ['remoto', 'hibrido'],
+  );
+  assert.equal(banco.prepare('SELECT count(*) n FROM vagas').get().n, 3);
+  estado = 'falha';
+  assert.equal((await api('executar', 'POST'))[0], 202);
+  assert.equal(await executarTarefa(), 'repetir');
+  assert.equal(await executarTarefa(), 'confirmada');
+  assert.match(
+    banco.prepare("SELECT ultimo_erro FROM fontes WHERE identificador='quintoandar'").get()
+      .ultimo_erro,
+    /429/,
+  );
+  assert.equal(banco.prepare('SELECT max(ausencias) n FROM vagas').get().n, 0);
+  estado = 'vazio';
+  await buscar();
+  assert.equal((await api('vagas'))[1].length, 2);
+  await buscar();
+  assert.equal((await api('vagas'))[1].length, 0);
+});
+
+// Simulamos o cadastro antes e depois da migração, sem consultar os portais ou enviar mensagens.
+for (const quantidade of [42, 52]) {
+  test(`uma busca coloca todas as ${quantidade} fontes ativas na fila uma única vez`, async (t) => {
+    const { api, banco, fila } = simular(t);
+    banco.exec('UPDATE fontes SET ativa=1');
+    const total = banco.prepare('SELECT count(*) AS n FROM fontes').get().n;
+    for (let i = total; i < quantidade; i++) {
+      banco
+        .prepare(
+          "INSERT INTO fontes(nome,url,plataforma,ativa,estado) VALUES('Empresa',?,'lever',1,'ativa')",
+        )
+        .run('https://jobs.lever.co/empresa' + i);
+    }
+    assert.equal((await api('executar', 'POST'))[0], 202);
+    assert.equal(fila.length, quantidade);
+    assert.equal(new Set(fila.map((item) => item.body.tarefaId)).size, quantidade);
+    assert.equal(
+      banco.prepare("SELECT count(*) AS n FROM tarefas WHERE estado='enfileirada'").get().n,
+      quantidade,
+    );
+  });
+}
 // O ID muda quando uma migração inclui empresas antes dos dados deste teste.
 function idApinfo(banco: DatabaseSync) {
   return banco.prepare('SELECT id FROM fontes WHERE url=?').get(apinfo.url)?.id;

@@ -55,6 +55,22 @@ A fila distribui até 100 fontes por lote, com uma tarefa por fonte. O banco usa
 
 Para validar uma alteração, execute `npm test`, `npm run verificar:worker` e `npm run build`. Os testes usam um banco em memória. Confira também os links públicos antes de ativar uma nova integração. Em **Histórico**, compare o total lido, as vagas novas e as falhas da consulta. Uma vaga nova pode ser descartada ou ficar pendente.
 
+## Portais das migrações 0014 e 0015
+
+Aplique a 0014 para armazenar os detalhes e prazos e a 0015 para cadastrar as fontes. As duas preservam os filtros salvos. Em **Configurações**, você pode ativar **Híbrido** e selecionar **RJ**. Faça outra busca para reavaliar as oportunidades. Em **Vagas**, a ordenação **Remoto e híbrido no RJ** dá prioridade às remotas, seguida pelas híbridas no RJ.
+
+| Plataforma | Empresas |
+|---|---|
+| Gupy | Asaas, Omie e Gaudium / Machine |
+| InHire | Olist, Nuvemshop e Contabilizei |
+| Greenhouse | QuintoAndar, iFood e Wellhub |
+| Ashby | Nubank e grupo Docplanner |
+| Portal oficial (JobPosting) | CloudWalk / InfinitePay e RD Station (TOTVS) |
+
+Wellhub e Nubank usam seus quadros completos. O grupo Docplanner tem uma única tarefa que lê os quadros da Doctoralia Brasil e da Docplanner, incluindo a marca Feegow. Se o mesmo código aparecer nos dois, prevalece o anúncio da Doctoralia Brasil. Uma falha em qualquer quadro interrompe a atualização do grupo.
+
+Nesses portais, o filtro exclui suporte de hardware, redes com presença física e vagas exclusivamente presenciais fora do RJ. Dados insuficientes para confirmar nível, área ou localidade podem deixar uma vaga pendente. A lista de tecnologias depende do que o portal informa e dos termos reconhecidos no texto. Nenhuma linguagem é obrigatória. Nos portais com páginas individuais, a coleta prioriza os níveis selecionados e consulta até 30 detalhes por fonte a cada rodada.
+
 ## Inmetrics
 
 A fonte `https://inmetrics.gupy.io/` usa o adaptador compartilhado da Gupy em [servidor/integracoes/empresa-gupy.ts](../servidor/integracoes/empresa-gupy.ts), com a plataforma `gupy` e o identificador `inmetrics`. A migração [0010_inmetrics.sql](../migracoes/0010_inmetrics.sql) cadastra a empresa ou reativa o cadastro já existente, sem duplicar a fonte.
@@ -87,7 +103,9 @@ Cada nova plataforma deve ser reconhecida em `servidor/coleta/origem.ts`, com ad
 
 ## Ausência e duplicidade
 
-Uma oportunidade ausente em duas consultas completas consecutivas deixa a lista principal. A opção **Somente ausentes** permite revê-la. Isso se aplica a InHire, Compleo, Capgemini, IBM, NTT DATA, Lever, CI&T, páginas individuais da Gupy, Ashby, SmartRecruiters, Accenture e SuccessFactors. As demais fontes podem entregar listagens parciais. A ausência nesses portais não permite inferir encerramento. Se a vaga reaparecer com o mesmo identificador na mesma fonte, ela recupera a visibilidade e mantém o acompanhamento anterior.
+Uma oportunidade ausente em duas consultas completas consecutivas deixa a lista principal. Isso se aplica a InHire, Compleo, Capgemini, IBM, NTT DATA, Lever, CI&T, páginas individuais da Gupy, Greenhouse, Ashby, CloudWalk, RD Station, SmartRecruiters, Accenture e SuccessFactors. Consultas parciais e falhas não contam como ausência. Se a vaga reaparecer com o mesmo identificador na mesma fonte e prazo válido, ela recupera a visibilidade e mantém o acompanhamento anterior.
+
+O vencimento de um prazo explícito também retira a vaga dos alertas e da lista ativa. A opção **Somente indisponíveis** permite rever anúncios ausentes ou vencidos.
 
 Dois anúncios com a mesma URL mantêm seus registros por fonte, recebem um aviso no cartão e não repetem o mesmo link no resumo. Endereços diferentes para uma mesma oportunidade podem continuar aparecendo.
 

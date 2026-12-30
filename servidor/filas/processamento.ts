@@ -99,6 +99,7 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
         'smartrecruiters',
         'successfactors',
         'ashby',
+        'greenhouse',
         'jobposting',
       ].includes(origem.plataforma) ||
       (origem.plataforma === 'gupy' && !!origem.identificador);
@@ -130,7 +131,7 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
     const erroBrowserRun = /Browser Run/i.test(mensagem);
     const cotaDiariaEsgotada =
       erroBrowserRun && /Browser time limit exceeded for today/i.test(mensagem);
-    const limiteDeChamadas = erroBrowserRun && /HTTP\s*429|rate limit exceeded/i.test(mensagem);
+    const limiteDeChamadas = /HTTP\s*429|rate limit exceeded/i.test(mensagem);
     // Repetir um bloqueio do portal em poucos segundos só consumiria mais cota.
     const maximoTentativas =
       erro instanceof RestricaoApinfo || cotaDiariaEsgotada ? 1 : limiteDeChamadas ? 2 : 3;

@@ -2,6 +2,24 @@ import { type Ambiente, type Fonte } from '../ambiente.ts';
 import { identificarOrigem } from '../coleta/origem.ts';
 import { resposta, corpoJson } from './respostas.ts';
 
+// O link institucional, o quadro e uma URL com parâmetros podem identificar a mesma empresa.
+async function quadroCadastrado(
+  ambiente: Ambiente,
+  origem: ReturnType<typeof identificarOrigem>,
+  exceto = 0,
+) {
+  if (
+    !origem.identificador ||
+    !['gupy', 'inhire', 'ashby', 'greenhouse', 'jobposting'].includes(origem.plataforma)
+  )
+    return false;
+  return !!(await ambiente.DB.prepare(
+    "SELECT 1 FROM fontes WHERE plataforma=? AND identificador=? AND estado<>'excluida' AND id<>? LIMIT 1",
+  )
+    .bind(origem.plataforma, origem.identificador, exceto)
+    .first());
+}
+
 // A identificação do endereço não grava dados.
 export async function verificarIntegracao(requisicao: Request): Promise<Response> {
   // Esta etapa reconhece o endereço antes que a pessoa confirme o cadastro.
@@ -19,6 +37,8 @@ export async function cadastrarFonte(ambiente: Ambiente, requisicao: Request): P
   if (!nome || typeof dados['url'] !== 'string')
     return resposta({ erro: 'Informe nome e URL da página de vagas.' }, 400);
   const origem = identificarOrigem(dados['url']);
+  if (await quadroCadastrado(ambiente, origem))
+    return resposta({ erro: 'Este quadro de vagas já está cadastrado.' }, 409);
   // A URL identifica a fonte. Em caso de conflito, só reativamos um cadastro que havia sido excluído.
   const inclusao = await ambiente.DB.prepare(
     `INSERT INTO fontes (nome, url, plataforma, identificador, ativa, estado)
@@ -65,6 +85,12 @@ export async function editarFonte(
       : identificarOrigem(atual.url);
   const ativa = typeof dados['ativa'] === 'boolean' ? dados['ativa'] : Boolean(atual.ativa);
   if (!nome) return resposta({ erro: 'Informe o nome do site.' }, 400);
+  if (
+    typeof dados['url'] === 'string' &&
+    dados['url'] !== atual.url &&
+    (await quadroCadastrado(ambiente, origem, id))
+  )
+    return resposta({ erro: 'Este quadro de vagas já está cadastrado.' }, 409);
   if (ativa && origem.plataforma === 'pendente')
     return resposta({ erro: 'Fonte sem integração não pode ser ativada.' }, 400);
   await ambiente.DB.prepare(
