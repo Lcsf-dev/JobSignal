@@ -209,6 +209,57 @@ test('uma nova busca relê as preferências e conserva a candidatura e a data de
   assert.equal(banco.prepare('SELECT count(*) n FROM vagas').get().n, 1);
 });
 
+test('Nerdin usa o perfil da fila e reavalia o mesmo anúncio sem perder o acompanhamento', async (t) => {
+  const { banco, api, executarTarefa } = simular(t);
+  banco.exec(`INSERT INTO fontes(nome,url,plataforma,ativa,estado)
+    VALUES('Nerdin','https://www.nerdin.com.br/vagas.php?Cargo=suporte','nerdin',1,'ativa')`);
+  globalThis.fetch = async (url) => {
+    if (url.pathname === '/vagas.php')
+      return new Response(
+        [1, 2, 3]
+          .map(
+            (id) => `<div class="vaga-card" data-href="vaga_emprego/vaga-suporte-${id}.php">
+       <h3 class="vaga-titulo">Analista de Suporte Júnior</h3>
+       <p class="vaga-resumo-linha">${['Home Office', 'Híbrido', 'CLT'][id - 1]}</p>
+       <div class="vaga-meta-extra">Sistemas</div></div>`,
+          )
+          .join(''),
+      );
+    const id = Number(url.pathname.match(/-(\d+)\.php/)[1]);
+    const modelo = ['Home Office', 'Híbrido', 'Presencial'][id - 1];
+    const dados = {
+      '@type': 'JobPosting',
+      identifier: { value: id },
+      datePosted: '2026-12-10',
+      jobLocation: { address: { addressRegion: 'RJ', addressCountry: 'BR' } },
+      description: id === 3 ? 'Turno noturno' : 'Suporte técnico',
+    };
+    return new Response(`<span class="vaga-destaque-item"><i></i><span>${modelo}</span></span>
+    <script type="application/ld+json">${JSON.stringify(dados)}</script>`);
+  };
+  const buscar = async (modalidades: string[], estados: string[], noturnas = false) => {
+    banco
+      .prepare('UPDATE configuracao SET perfil=?, atualizado_em=CURRENT_TIMESTAMP')
+      .run(JSON.stringify({ modalidades, estados, noturnas }));
+    assert.equal((await api('executar', 'POST'))[0], 202);
+    assert.equal(await executarTarefa(), 'confirmada');
+    return banco
+      .prepare("SELECT id_externo FROM vagas WHERE classificacao='elegivel' ORDER BY id_externo")
+      .all()
+      .map((v) => v.id_externo);
+  };
+  assert.deepEqual(await buscar(['remoto'], ['SP']), ['1']);
+  banco.exec("UPDATE vagas SET acompanhamento='interesse' WHERE id_externo='1'");
+  assert.deepEqual(await buscar(['hibrido', 'presencial'], ['SP']), []);
+  assert.deepEqual(await buscar(['hibrido', 'presencial'], ['RJ']), ['2', '3']);
+  assert.deepEqual(await buscar(['remoto', 'hibrido', 'presencial'], ['RJ'], true), ['3']);
+  assert.deepEqual(await buscar(['remoto', 'hibrido', 'presencial'], []), ['1', '2', '3']);
+  assert.equal(
+    banco.prepare("SELECT acompanhamento FROM vagas WHERE id_externo='1'").get().acompanhamento,
+    'interesse',
+  );
+});
+
 // O primeiro grupo indica como terminou o filtro. Só o segundo contém as vagas filtradas.
 function respostaApinfo(estado: string, cartoes: string[] = []) {
   return Response.json({

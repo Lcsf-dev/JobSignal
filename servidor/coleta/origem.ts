@@ -149,7 +149,7 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
     return { plataforma: 'apinfo', identificador: null, url: url.toString() };
   if (
     ['www.nerdin.com.br', 'nerdin.com.br'].includes(dominio) &&
-    /^\/vagas\.php$/i.test(url.pathname)
+    /^\/vagas(?:-estagio-junior)?\.php$/i.test(url.pathname)
   )
     return { plataforma: 'nerdin', identificador: null, url: url.toString() };
   if (

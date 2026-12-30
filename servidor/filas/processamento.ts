@@ -49,12 +49,32 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
     // Confirmamos a origem e lemos o perfil antes de pedir os anúncios ao site.
     const origem = identificarOrigem(tarefa.url);
     const configuracao = await configuracaoAtual(ambiente.DB);
+    // A Nerdin distribui as consultas de detalhes entre buscas. Ao mudar o perfil, reavaliamos
+    // os anúncios sem reaproveitar decisões tomadas com preferências anteriores.
+    const anterioresNerdin =
+      origem.plataforma === 'nerdin'
+        ? await ambiente.DB.prepare(
+            `SELECT id_externo FROM vagas
+       WHERE fonte_id=? AND publicada_em IS NOT NULL AND encerrada_em IS NULL
+       AND ultima_confirmacao > ? ORDER BY ultima_confirmacao`,
+          )
+            .bind(tarefa.fonte_id, configuracao.atualizado_em)
+            .all<{ id_externo: string }>()
+        : undefined;
     const vagas = await coletarVagas(
       origem,
       tarefa.nome,
       ambiente.BROWSER,
       () => reservarChamadaBrowserRun(ambiente.DB),
       JSON.parse(configuracao.tipos),
+      anterioresNerdin
+        ? {
+            perfil: JSON.parse(configuracao.perfil),
+            anteriores: new Map(
+              anterioresNerdin.results.map((vaga, indice) => [vaga.id_externo, indice]),
+            ),
+          }
+        : undefined,
     );
 
     if (origem.plataforma === 'capgemini' && vagas.length) {
@@ -88,6 +108,7 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
       configuracao,
       completa && !vagas.parcial,
     ));
+    lidas += vagas.preservadas ?? 0;
     // Depois da gravação, atualizamos o estado da fonte e os totais vistos no histórico.
     await ambiente.DB.prepare(
       `UPDATE fontes SET estado = 'ativa', ultima_tentativa = CURRENT_TIMESTAMP, ultima_consulta = CURRENT_TIMESTAMP,

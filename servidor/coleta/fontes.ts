@@ -23,7 +23,7 @@ import { extrairVagasCatho } from '../integracoes/catho.ts';
 import { extrairVagasGeekHunter } from '../integracoes/geekhunter.ts';
 import { extrairVagasGupy } from '../integracoes/gupy.ts';
 import { extrairVagasInfojobs } from '../integracoes/infojobs.ts';
-import { extrairVagasNerdin } from '../integracoes/nerdin.ts';
+import { coletarNerdin, type ContextoNerdin } from '../integracoes/nerdin.ts';
 import { extrairVagasVagasCom } from '../integracoes/vagas-com.ts';
 
 // Este cabeçalho identifica o coletor nas consultas à Catho.
@@ -37,12 +37,15 @@ export async function coletarVagas(
   navegador?: BrowserRun,
   reservarBrowserRun?: ReservarBrowserRun,
   tipos?: string[],
-): Promise<VagaColetada[] & { parcial?: boolean }> {
+  contextoNerdin?: ContextoNerdin,
+): Promise<VagaColetada[] & { parcial?: boolean; preservadas?: number }> {
   // O portal geral não traz identificador. As páginas de empresas trazem o subdomínio.
   if (origem.plataforma === 'gupy' && origem.identificador)
     return coletarEmpresaGupy(empresa, origem.identificador, tipos);
   // A plataforma reconhecida no cadastro indica qual integração recebe a consulta.
   switch (origem.plataforma) {
+    case 'nerdin':
+      return coletarNerdin(empresa, origem.url, tipos, contextoNerdin);
     case 'accenture':
       return coletarAccenture(empresa);
     case 'successfactors':
@@ -85,15 +88,13 @@ export async function coletarVagas(
     }
   }
   // Estes sites compartilham a consulta HTTP. Cada um usa um formato de cartão diferente.
-  if (['gupy', 'infojobs', 'nerdin', 'geekhunter', 'vagas'].includes(origem.plataforma)) {
+  if (['gupy', 'infojobs', 'geekhunter', 'vagas'].includes(origem.plataforma)) {
     const html = await obterTexto(origem.url, 'html');
     switch (origem.plataforma) {
       case 'gupy':
         return extrairVagasGupy(html, empresa, origem.url);
       case 'infojobs':
         return extrairVagasInfojobs(html, empresa, origem.url);
-      case 'nerdin':
-        return extrairVagasNerdin(html, empresa, origem.url);
       case 'geekhunter':
         return extrairVagasGeekHunter(html, empresa, origem.url);
       case 'vagas':
