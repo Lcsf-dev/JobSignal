@@ -24,6 +24,7 @@ export interface OrigemIdentificada {
     | 'successfactors'
     | 'smartrecruiters'
     | 'ashby'
+    | 'jobposting'
     | 'accenture'
     | 'pendente';
   identificador: string | null;
@@ -42,6 +43,18 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
   // Guardamos o endereço do portal ativo, mesmo quando alguém cadastra o link antigo.
   const caminho = url.pathname.replace(/\/$/, '');
   const chave = dominio + caminho;
+  if (chave === 'lp.cloudwalk.io/jobs')
+    return {
+      plataforma: 'jobposting',
+      identificador: 'cloudwalk',
+      url: 'https://lp.cloudwalk.io/jobs',
+    };
+  if (chave === 'www.rdstation.com/trabalhe-conosco')
+    return {
+      plataforma: 'jobposting',
+      identificador: 'rdstation',
+      url: 'https://www.rdstation.com/trabalhe-conosco/',
+    };
   const destinos: Record<string, string> = {
     'job-boards.greenhouse.io/nubank': 'https://jobs.ashbyhq.com/nubank',
     'www.brq.com/carreiras': 'https://brq.inhire.app/vagas',

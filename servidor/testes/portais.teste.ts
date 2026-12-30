@@ -4,6 +4,58 @@ import { identificarOrigem } from '../coleta/origem.ts';
 import { coletarVagas } from '../coleta/fontes.ts';
 import { classificar } from '../classificacao/classificador.ts';
 
+test('CloudWalk valida a quantidade e usa a modalidade e o código da vaga compartilhada', async (t) => {
+  const origem = identificarOrigem('https://lp.cloudwalk.io/jobs');
+  const id = '12345678901234567890-a';
+  const titulo = 'Junior Software Developer';
+  const caminho = '/jobs/oportunidade-' + id;
+  const url = 'https://lp.cloudwalk.io' + caminho;
+  let total = 1;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (u: URL) =>
+      new Response(
+        u.href === origem.url
+          ? `Showing ${total} position<ul class="jobs-webflow_cards__abc"><li><a href="${caminho}"><p class="cardTitle">${titulo}</p><p class="cardMeta">Brasil · Full time</p></a></li></ul>
+  <script>{"id":"${id}","title":"${titulo}","location_type":"remote"}</script>`
+          : `<script type="application/ld+json">{"@graph":[{"@type":"JobPosting","identifier":{"value":"${id}"},"title":"${titulo}","url":"${url}","description":"Desenvolvimento TypeScript","datePosted":"2026-12-28"}]}</script>`,
+      ),
+  );
+  const [vaga] = await coletarVagas(origem, 'CloudWalk / InfinitePay');
+  assert.equal(vaga.idExterno, id);
+  assert.equal(vaga.detalhes?.tecnologias, 'TypeScript');
+  assert.equal(vaga.detalhes?.contratacao, 'Full time');
+  assert.equal(classificar(vaga, ['junior']).classificacao, 'elegivel');
+  total = 2;
+  await assert.rejects(coletarVagas(origem, 'CloudWalk'), /incompleta/);
+});
+
+test('RD Station extrai JSON-LD da TOTVS e rejeita endereço ou anúncio incompatível', async (t) => {
+  const origem = identificarOrigem('https://www.rdstation.com/trabalhe-conosco/');
+  const titulo = 'Trainee de QA';
+  let url = 'https://atracaodetalentos.totvs.app/vempratotvs/101/trainee';
+  let destino = url;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (u: URL) =>
+      new Response(
+        u.href === origem.url
+          ? `<ul class="jobs"><li><a href="${url}">${titulo}</a><span class="texto location">Remoto</span></li></ul>`
+          : `<link rel="canonical" href="${destino}"><script type="application/ld+json">{"@type":"JobPosting","title":"${titulo}","applicantLocationRequirements":{"name":"Brazil"},"description":"Testes em Java","validThrough":"2027-01-05","baseSalary":{"currency":"BRL","value":{"value":3500,"unitText":"MONTH"}}};</script>`,
+      ),
+  );
+  const [vaga] = await coletarVagas(origem, 'RD Station');
+  assert.equal(vaga.detalhes?.inscricoesAte, '2027-01-06T02:59:59.000Z');
+  assert.equal(vaga.detalhes?.remuneracao, 'BRL 3500 MONTH');
+  assert.equal(classificar(vaga, ['trainee']).classificacao, 'elegivel');
+  destino = url + '-outra';
+  await assert.rejects(coletarVagas(origem, 'RD Station'), /não corresponde/);
+  url = 'https://externo.test/vempratotvs/101/trainee';
+  await assert.rejects(coletarVagas(origem, 'RD Station'), /inesperado/);
+});
+
 test('Docplanner e Doctoralia compartilham cadastro e códigos, com preferência pelo anúncio brasileiro', async (t) => {
   const origem = identificarOrigem('https://jobs.ashbyhq.com/docplanner');
   assert.deepEqual(identificarOrigem('https://jobs.ashbyhq.com/doctoralia-brasil/'), origem);

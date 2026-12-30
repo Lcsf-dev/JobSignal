@@ -99,6 +99,7 @@ export async function processarTarefa(ambiente: Ambiente, tarefaId: number): Pro
         'smartrecruiters',
         'successfactors',
         'ashby',
+        'jobposting',
       ].includes(origem.plataforma) ||
       (origem.plataforma === 'gupy' && !!origem.identificador);
     ({ lidas, novas } = await gravarVagas(

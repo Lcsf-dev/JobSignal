@@ -1,4 +1,5 @@
 import { coletarAccenture } from '../integracoes/accenture.ts';
+import { coletarPortalEstruturado } from '../integracoes/portal-estruturado.ts';
 import { coletarSmartRecruiters } from '../integracoes/smartrecruiters.ts';
 import { coletarSuccessFactors } from '../integracoes/successfactors.ts';
 import { coletarAshby, coletarGrupoDocplanner } from '../integracoes/ashby.ts';
@@ -44,6 +45,8 @@ export async function coletarVagas(
     return coletarEmpresaGupy(empresa, origem.identificador, tipos);
   // A plataforma reconhecida no cadastro indica qual integração recebe a consulta.
   switch (origem.plataforma) {
+    case 'jobposting':
+      return coletarPortalEstruturado(empresa, origem.identificador ?? '', tipos);
     case 'nerdin':
       return coletarNerdin(empresa, origem.url, tipos, contextoNerdin);
     case 'accenture':
