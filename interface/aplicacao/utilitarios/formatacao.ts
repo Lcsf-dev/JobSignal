@@ -31,6 +31,7 @@ const nomes: Record<string, string> = {
   ibm: 'IBM',
   nttdata: 'NTT DATA',
   inhire: 'InHire',
+  jobposting: 'Portal oficial (JobPosting)',
   smartrecruiters: 'SmartRecruiters',
   successfactors: 'SuccessFactors',
   recrutai: 'Recrut.ai',

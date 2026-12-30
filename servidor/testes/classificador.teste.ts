@@ -33,6 +33,11 @@ test('quadros corporativos aceitam TI por atribuição, sem exigir uma linguagem
       .classificacao;
   for (const titulo of [
     'Trainee de Implantação',
+    'IT Trainee',
+    'Junior Systems Analyst',
+    'Junior Test Engineer',
+    'Estágio em Desenvolvimento',
+    'Junior Application Support',
     'Estágio em Automação',
     'Analista de Sustentação Jr',
     'Estágio em QA',
@@ -42,6 +47,10 @@ test('quadros corporativos aceitam TI por atribuição, sem exigir uma linguagem
   ])
     assert.equal(analisar(titulo), 'elegivel', titulo);
   assert.equal(analisar('Estágio em Suporte de Hardware'), 'descartada');
+  assert.equal(
+    analisar('Junior Technical Support', 'Remote Brazil', 'Hardware support'),
+    'descartada',
+  );
   assert.equal(
     analisar('Analista de Suporte Jr', 'Remoto Brasil', 'Manutenção de notebooks e computadores'),
     'descartada',

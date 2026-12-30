@@ -19,7 +19,7 @@
     <!-- Cada selo tem sua própria condição. Uma vaga pode exibir vários ao mesmo tempo. -->
     <div class="etiquetas">
       @if (vagaAtual.encerrada_em) {
-        <span class="selo atencao">Ausente nas últimas consultas</span>
+        <span class="selo atencao">Vaga indisponível</span>
       }
       <!-- A ausência de uma data de visualização faz aparecer o selo de novidade. -->
       @if (!vagaAtual.visualizada_em) {

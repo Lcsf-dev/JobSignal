@@ -68,9 +68,11 @@ const brasil = /\b(brasil|brazil|br)\b/;
 // Nos quadros corporativos, a apresentação da empresa costuma mencionar software até em cargos de vendas.
 const foraDeTi =
   /\b(redes sociais|desenvolvimento de negocios|recursos humanos|juridic\w*|legal intern|tesouraria|recrutamento|banco de talentos|talent pool|manutencao de equipamentos|hardware support)\b/;
-const redes = /\b(redes|network(?:ing)? (?:analyst|engineer|administrator|technician))\b/;
+const redes = /\b(redes|network(?:ing)? (?:analyst|engineer|administrator|technician|support))\b/;
+const cargosTecnicos =
+  /\b(programmer|test (?:engineer|analyst|automation)|automation engineer|technical support|(?:application|systems?) (?:support|analyst)|business intelligence|it (?:internship|trainee)|(?:trainee|internship|intern) in it|technology (?:intern(?:ship)?|trainee)|(?:estagio|trainee) (?:em|de) (?:desenvolvimento|testes)(?=$| [|(-]))\b/;
 const suporteFisico =
-  /\b(?:suporte|manutencao|reparo|montagem|help desk|field service|problemas relacionados a)\b.{0,48}\b(?:hardware|computadores|impressoras|notebooks|perifericos)\b|\bhardware support\b/;
+  /\b(?:suporte|support|manutencao|reparo|montagem|help desk|field service|problemas relacionados a)\b.{0,48}\b(?:hardware|computadores|impressoras|notebooks|perifericos)\b|\bhardware support\b/;
 const desenvolvimento =
   /\b(software|programa(?:dor\w*|cao)|developer|desenvolvedor\w*|desenvolvimento (?:web|mobile|de (?:sistemas|aplicativos|apps|solucoes|integracoes|plataformas))|front[ -]?end|back[ -]?end|full[ -]?stack|mobile|qa|testes? de software|analista de testes|quality assurance|sistemas|erp|implantacao|sustentacao|automacao)\b/;
 const dadosIa =
@@ -83,7 +85,9 @@ export function tituloDeTi(valor: string): boolean {
   return (
     !foraDeTi.test(titulo) &&
     !suporteFisico.test(titulo) &&
-    [desenvolvimento, dadosIa, infraestrutura, redes].some((padrao) => padrao.test(titulo))
+    [desenvolvimento, dadosIa, infraestrutura, redes, cargosTecnicos].some((padrao) =>
+      padrao.test(titulo),
+    )
   );
 }
 const restricaoExterior =
@@ -137,7 +141,7 @@ export function classificar(
       (/\b(vendas|fiscal|cobranca|marketing|customer success|comercial)\b/.test(titulo) &&
         !tituloDeTi(titulo)) ||
       suporteFisico.test(titulo) ||
-      (/\b(suporte|tecnico|help desk|field service)\b/.test(titulo) &&
+      (/\b(suporte|support|tecnico|help desk|field service)\b/.test(titulo) &&
         suporteFisico.test(normalizar(vaga.descricao)))
     ) {
       return {
