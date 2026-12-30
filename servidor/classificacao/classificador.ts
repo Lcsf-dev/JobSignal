@@ -21,6 +21,13 @@ export interface VagaColetada {
   localidade: string;
   descricao: string;
   publicadaEm?: string;
+  detalhes?: {
+    requisitos?: string;
+    tecnologias?: string;
+    contratacao?: string;
+    remuneracao?: string;
+    inscricoesAte?: string;
+  };
 }
 
 // A decisão acompanha a justificativa que o cartão pode mostrar ao usuário.
@@ -58,6 +65,23 @@ export function consultarDetalhes(
 const areaTi =
   /\b(ti|it (?:intern(?:ship)?|trainee|analyst|support)|(?:intern(?:ship)?|trainee) in it|information technology|technology|developer|programmer|systems? analyst|tech|techlead|technical lead|lider(?:anca)? tecnic[oa]|tecnic[oa] de sistemas|tecnologia|software|desenvolv\w*|programador\w*|programacao|frontend|front.end|backend|back.end|fullstack|full.stack|dados|data|bi|qa|testes?|suporte tecnico|infraestrutura|redes|seguranca da informacao|cyber|cloud|devops|sistemas|informatica|engenharia de software)\b/;
 const brasil = /\b(brasil|brazil|br)\b/;
+// Nos quadros corporativos, a apresentação da empresa costuma mencionar software até em cargos de vendas.
+const foraDeTi =
+  /\b(redes sociais|desenvolvimento de negocios|vendas|pre vendas|recursos humanos|juridic\w*|legal intern|fiscal|tesouraria|cobranca|recrutamento|banco de talentos|talent pool|marketing|customer success|comercial|manutencao de equipamentos|hardware support)\b/;
+const redes = /\b(redes|network(?:ing)? (?:analyst|engineer|administrator|technician))\b/;
+const suporteFisico =
+  /\b(?:suporte|manutencao|reparo|montagem|help desk|field service)\b.{0,48}\b(?:hardware|computadores|impressoras|notebooks|perifericos)\b|\bhardware support\b/;
+const funcoesTi =
+  /\b(software|programa(?:dor\w*|cao)|developer|desenvolvedor\w*|desenvolvimento (?:de |web|mobile|front|back)(?:sistemas|aplicativos|apps|solucoes|integracoes|plataformas)?|front[ -]?end|back[ -]?end|full[ -]?stack|mobile|dados|data (?:engineer\w*|scien\w*|analy\w*|architect\w*)|analytics engineer\w*|bi|dba|qa|testes?(?: de software)?|quality assurance|sistemas|suporte tecnico|infraestrutura|devops|sre|ciberseguranca|cybersecurity|cloud|seguranca da informacao|tecnologia|ti|informatica|tech lead|machine learning|inteligencia artificial|ai (?:engineer|automation|tools|security)|engenh\w* de ia|automacao|sustentacao|implantacao|erp|platform engineer\w*|security engineer\w*|engineering (?:director|manager)|it (?:support|engineer|intern|analyst)|information technology)\b/;
+
+export function tituloDeTi(valor: string): boolean {
+  const titulo = normalizar(valor);
+  return (
+    !foraDeTi.test(titulo) &&
+    !suporteFisico.test(titulo) &&
+    (funcoesTi.test(titulo) || redes.test(titulo))
+  );
+}
 const restricaoExterior =
   /\b(only in|only for|residents? of|somente residentes?|apenas residentes?)\b.{0,50}\b(portugal|usa|united states|europe|europa|canada|uk|reino unido)\b/;
 
@@ -102,6 +126,37 @@ export function classificar(
   // O título fornece o nível. Os outros dados ajudam a avaliar forma de trabalho e localização.
   const tipo = nivel(titulo, tiposAtivos);
   const { modalidade, negaRemoto, noturna, ufs } = caracteristicas;
+  if (vaga.detalhes) {
+    if (
+      foraDeTi.test(titulo) ||
+      suporteFisico.test(titulo) ||
+      (/\b(suporte|tecnico|help desk|field service)\b/.test(titulo) &&
+        suporteFisico.test(normalizar(vaga.descricao)))
+    ) {
+      return {
+        classificacao: 'descartada',
+        tipo,
+        motivo: 'Cargo fora do perfil de TI ou suporte de hardware.',
+        marcadores,
+      };
+    }
+    if (redes.test(titulo) && modalidade && modalidade !== 'remoto')
+      return {
+        classificacao: 'descartada',
+        tipo,
+        motivo: 'Vagas de redes devem ser remotas.',
+        marcadores,
+      };
+    if (modalidade === 'presencial' && ufs.length && !ufs.includes('RJ'))
+      return {
+        classificacao: 'descartada',
+        tipo,
+        motivo: 'Trabalho local fora do Rio de Janeiro.',
+        marcadores,
+      };
+    if (modalidade === 'presencial' && !ufs.length && !perfil.estados.length)
+      motivosPendentes.push('Estado não confirmado para trabalho no RJ.');
+  }
   // Uma modalidade explícita fora do perfil é motivo para descartar a vaga.
   if (modalidade && !perfil.modalidades.includes(modalidade)) {
     const nome =
@@ -173,9 +228,17 @@ export function classificar(
       marcadores,
     };
 
-  if (!areaTi.test(texto)) motivosPendentes.push('Área de TI não confirmada.');
+  if (
+    vaga.detalhes
+      ? !tituloDeTi(titulo) && !funcoesTi.test(normalizar(vaga.detalhes.requisitos ?? ''))
+      : !areaTi.test(texto)
+  )
+    motivosPendentes.push('Área de TI não confirmada.');
   // Retiramos endereços da internet para que uma terminação de domínio não comprove a localização.
-  const localizacao = texto.replace(/(?:https?:\/\/|www\.)\S+|(?:[\w-]+\.)+br\b/g, ' ');
+  const localizacao = (vaga.detalhes ? normalizar(vaga.localidade) : texto).replace(
+    /(?:https?:\/\/|www\.)\S+|(?:[\w-]+\.)+br\b/g,
+    ' ',
+  );
   if (!brasil.test(localizacao) && !ufs.length) {
     motivosPendentes.push('Permissão para trabalhar residindo no Brasil não confirmada.');
   }

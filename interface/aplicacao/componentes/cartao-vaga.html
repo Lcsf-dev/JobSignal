@@ -74,6 +74,24 @@
     <details>
       <summary>Detalhes da vaga</summary>
       <p>Fonte · {{ vagaAtual.fonte_nome }}</p>
+      @if (vagaAtual.contratacao) {
+        <p>Contratação · {{ vagaAtual.contratacao }}</p>
+      }
+      @if (vagaAtual.remuneracao) {
+        <p>Remuneração · {{ vagaAtual.remuneracao }}</p>
+      }
+      @if (vagaAtual.inscricoes_ate) {
+        <p>Inscrições até {{ data(vagaAtual.inscricoes_ate) }}</p>
+      }
+      @if (vagaAtual.tecnologias) {
+        <p>Tecnologias · {{ vagaAtual.tecnologias }}</p>
+      }
+      @if (vagaAtual.requisitos) {
+        <p>Requisitos · {{ vagaAtual.requisitos }}</p>
+      }
+      @if (vagaAtual.descricao) {
+        <p>{{ vagaAtual.descricao }}</p>
+      }
       <p>{{ rotulo(vagaAtual.classificacao) }} · {{ vagaAtual.motivo }}</p>
       <small
         >Última confirmação em {{ data(vagaAtual.ultima_confirmacao) }} ·

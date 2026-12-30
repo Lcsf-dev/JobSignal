@@ -78,6 +78,10 @@ export async function listar(banco: D1Database, caminho: string, filtros: URLSea
     adicionar('afirmativa', 'instr(v.marcadores,?)>0');
     if (filtro('novas') === '1') condicoes.push('v.visualizada_em IS NULL');
     if (filtro('ordem') === 'publicacao') ordem = 'v.publicada_em DESC,v.id DESC';
+    if (filtro('ordem') === 'modalidade')
+      ordem =
+        "CASE WHEN v.modalidade='remoto' THEN 0 WHEN v.modalidade='hibrido' AND instr(v.estados,'RJ')>0 THEN 1 ELSE 2 END," +
+        ordem;
     if (filtro('ordem') === 'relevancia')
       ordem =
         "(v.acompanhamento='interesse') DESC,(v.visualizada_em IS NULL) DESC,v.primeira_deteccao DESC,v.id DESC";

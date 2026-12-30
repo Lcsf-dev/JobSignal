@@ -22,6 +22,40 @@ function vaga(
 }
 
 // Variamos a escrita do nível para verificar se abreviações produzem o mesmo resultado.
+test('quadros corporativos aceitam TI por atribuição, sem exigir uma linguagem específica', () => {
+  const perfil = {
+    modalidades: ['remoto', 'hibrido', 'presencial'],
+    estados: ['RJ'],
+    noturnas: false,
+  };
+  const analisar = (titulo: string, localidade = 'Remoto · Brasil', descricao = '') =>
+    classificar({ ...vaga(titulo, localidade, descricao), detalhes: {} }, tipos, undefined, perfil)
+      .classificacao;
+  for (const titulo of [
+    'Trainee de Implantação',
+    'Estágio em Automação',
+    'Analista de Sustentação Jr',
+    'Estágio em QA',
+    'Junior Mobile Developer',
+    'Estágio em Redes',
+    'Analista de Dados Jr',
+  ])
+    assert.equal(analisar(titulo), 'elegivel', titulo);
+  assert.equal(analisar('Estágio em Suporte de Hardware'), 'descartada');
+  assert.equal(
+    analisar('Analista de Suporte Jr', 'Remoto Brasil', 'Manutenção de notebooks e computadores'),
+    'descartada',
+  );
+  assert.equal(analisar('Trainee de Redes', 'Híbrido · RJ'), 'descartada');
+  assert.equal(analisar('Analista de Sistemas Jr', 'Híbrido · RJ'), 'elegivel');
+  assert.equal(analisar('Analista de Sistemas Jr', 'Presencial · SP'), 'descartada');
+  assert.equal(
+    analisar('Analista de Pré-Vendas Júnior', 'Remoto Brasil', 'Vendemos tecnologia e software'),
+    'descartada',
+  );
+  assert.equal(analisar('Junior Developer', 'Remoto - Espanha', 'Filiais no Brasil'), 'pendente');
+});
+
 test('reconhece variações de júnior e analista júnior', () => {
   assert.equal(classificar(vaga('Desenvolvedor Jr.'), tipos).tipo, 'junior');
   assert.equal(classificar(vaga('Analista de Dados Júnior'), tipos).tipo, 'analista_junior');

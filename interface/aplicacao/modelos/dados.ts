@@ -85,6 +85,12 @@ export interface Fonte {
 }
 // O cartão usa estes campos para apresentar a vaga e recuperar seu acompanhamento.
 export interface Vaga {
+  descricao?: string | null;
+  requisitos?: string | null;
+  tecnologias?: string | null;
+  contratacao?: string | null;
+  remuneracao?: string | null;
+  inscricoes_ate?: string | null;
   noturna: number | null;
   estados: string;
   modalidade: string | null;

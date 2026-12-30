@@ -42,6 +42,7 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
     await ambiente.DB.prepare(
       `UPDATE vagas SET email_execucao_id = ?
       WHERE classificacao = 'elegivel' AND encerrada_em IS NULL AND arquivada_em IS NULL AND notificada_em IS NULL AND email_execucao_id IS NULL
+      AND (inscricoes_ate IS NULL OR datetime(inscricoes_ate) > CURRENT_TIMESTAMP)
  AND NOT EXISTS (SELECT 1 FROM vagas anterior WHERE anterior.url=vagas.url AND
  (anterior.notificada_em IS NOT NULL OR anterior.email_execucao_id IS NOT NULL OR anterior.arquivada_em IS NOT NULL))
  AND id=(SELECT MIN(outra.id) FROM vagas outra WHERE outra.url=vagas.url AND outra.classificacao='elegivel' AND outra.encerrada_em IS NULL)`,
@@ -52,7 +53,9 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
     const vagas = await ambiente.DB.prepare(
       `SELECT id, titulo, empresa, url, tipo FROM vagas
       WHERE classificacao = 'elegivel' AND encerrada_em IS NULL AND arquivada_em IS NULL AND notificada_em IS NULL AND email_execucao_id = ?
-      ORDER BY primeira_deteccao, id`,
+      AND (inscricoes_ate IS NULL OR datetime(inscricoes_ate) > CURRENT_TIMESTAMP)
+      ORDER BY CASE WHEN modalidade='remoto' THEN 0 WHEN modalidade='hibrido' AND instr(estados,'RJ')>0 THEN 1 ELSE 2 END,
+        primeira_deteccao, id`,
     )
       .bind(execucaoId)
       .all<VagaParaEmail>();

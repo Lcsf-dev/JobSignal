@@ -43,6 +43,8 @@ export async function gravarVagas(
         classificacao: vaga.classificacao,
         motivo: vaga.motivo,
         publicada: vaga.publicadaEm,
+        descricao: vaga.detalhes ? vaga.descricao || undefined : undefined,
+        ...vaga.detalhes,
         marcadores: vaga.marcadores.join(','),
         modalidade: vaga.modalidade,
         noturna: Number(vaga.noturna),
@@ -70,9 +72,17 @@ export async function gravarVagas(
           localidade=item.value->>'localidade', tipo=item.value->>'tipo',
           classificacao=item.value->>'classificacao', motivo=item.value->>'motivo',
           publicada_em=coalesce(item.value->>'publicada', publicada_em),
+          descricao=coalesce(item.value->>'descricao', descricao),
+          requisitos=coalesce(item.value->>'requisitos', requisitos),
+          tecnologias=coalesce(item.value->>'tecnologias', tecnologias),
+          contratacao=coalesce(item.value->>'contratacao', contratacao),
+          remuneracao=coalesce(item.value->>'remuneracao', remuneracao),
+          inscricoes_ate=coalesce(item.value->>'inscricoesAte', inscricoes_ate),
           marcadores=item.value->>'marcadores', modalidade=item.value->>'modalidade',
           noturna=item.value->>'noturna', estados=item.value->>'estados',
-          ultima_confirmacao=CURRENT_TIMESTAMP, ausencias=0, encerrada_em=NULL
+          ultima_confirmacao=CURRENT_TIMESTAMP, ausencias=0,
+          encerrada_em=CASE WHEN datetime(coalesce(item.value->>'inscricoesAte', inscricoes_ate)) <= CURRENT_TIMESTAMP
+                            THEN coalesce(encerrada_em,CURRENT_TIMESTAMP) ELSE NULL END
          FROM json_each(?) AS item
          WHERE vagas.fonte_id=? AND vagas.id_externo=item.value->>'id'`,
         )

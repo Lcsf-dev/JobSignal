@@ -80,3 +80,45 @@ export function dataPublicada(valor: unknown): string | undefined {
 export async function quadroPublico(url: string): Promise<Registro> {
   return registro(JSON.parse(await obterTexto(url, 'json', undefined, {}, false, 6_000_000)));
 }
+
+// As informações textuais permanecem disponíveis mesmo quando não há campos próprios no portal.
+export function complementarVaga(
+  vaga: VagaColetada,
+  dados: NonNullable<VagaColetada['detalhes']> = {},
+) {
+  const descricao = vaga.descricao;
+  const requisitos =
+    dados.requisitos ||
+    descricao.match(
+      /(?:requisitos(?: e qualificações)?|requirements|qualificações|what you.ll need)\s*[:\-]?\s*(.{12,1800}?)(?=\s+(?:benefícios|benefits|informações adicionais|what we offer|about us)\b|$)/i,
+    )?.[1];
+  const termos = [dados.tecnologias, requisitos, descricao, vaga.titulo].filter(Boolean).join(' ');
+  // Estes termos servem somente para apresentação. Nenhuma linguagem é exigida para a seleção.
+  const tecnologias = termos.match(
+    /(?<![\w])(?:C\+\+|C#|\.NET|JavaScript|TypeScript|Java|Python|Golang|Ruby|PHP|Swift|Kotlin|SQL|React(?: Native)?|Angular|Vue(?:\.js)?|Node\.js|Flutter|Spring(?: Boot)?|AWS|Azure|GCP|Docker|Kubernetes|PostgreSQL|MySQL|MongoDB|Power BI|Selenium|Cypress|Playwright|Git|Linux|Terraform|Kafka|Spark)(?![\w])/gi,
+  );
+  const remuneracao =
+    dados.remuneracao ||
+    descricao.match(
+      /(?:salário|bolsa(?:[- ]auxílio)?|remuneração)\s*(?:de|:|-)?\s*(R\$\s*[\d.,]+(?:\s*(?:a|até|-)\s*R\$\s*[\d.,]+)?)/i,
+    )?.[1];
+  const prazo = texto(dados.inscricoesAte);
+  vaga.detalhes = {
+    contratacao:
+      dados.contratacao ||
+      descricao.match(
+        /\b(?:contratação|contrato|regime)\s*(?:de|:|-)?\s*(CLT|PJ|estágio|temporário)\b/i,
+      )?.[1],
+    requisitos: requisitos?.slice(0, 3000),
+    tecnologias:
+      dados.tecnologias ||
+      (tecnologias
+        ? [...new Map(tecnologias.map((t) => [t.toLowerCase(), t])).values()].join(', ')
+        : undefined),
+    remuneracao,
+    inscricoesAte: dataPublicada(
+      /^\d{4}-\d\d-\d\d$/.test(prazo) ? prazo + 'T23:59:59-03:00' : prazo,
+    ),
+  };
+  return vaga;
+}
