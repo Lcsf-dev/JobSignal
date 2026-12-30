@@ -160,6 +160,32 @@ test('Accenture avança pelo total informado e recusa uma página ausente', asyn
   await assert.rejects(coletarVagas(origem, 'Empresa'), /incompleta/);
 });
 
+test('GFT aceita os dois caminhos de candidatura e preserva os códigos e o filtro de nível', async (t) => {
+  const origem = identificarOrigem('https://jobs.gft.com/go/brazil/4412501/');
+  const consultas: string[] = [];
+  let caminho = '/Peru/job/Dados-&amp;-Sistemas/202/';
+  t.mock.method(globalThis, 'fetch', async (url: URL) => {
+    consultas.push(url.href);
+    if (url.href !== origem.url) return new Response('<span itemprop="description">Remoto</span>');
+    return new Response(`<span class="paginationLabel">Resultados 1 – 2 de 2</span>
+      <tr class="data-row"><td><a href="/job/Desenvolvimento/101/">Desenvolvedor Pleno</a></td></tr>
+      <tr class="data-row"><td><a href="${caminho}">Analista de Dados Júnior</a></td></tr>`);
+  });
+  const vagas = await coletarVagas(origem, 'GFT Technologies', undefined, undefined, [
+    'analista_junior',
+  ]);
+  assert.deepEqual(
+    vagas.map((vaga) => vaga.idExterno),
+    ['101', '202'],
+  );
+  assert.equal(vagas[0].url, 'https://jobs.gft.com/job/Desenvolvimento/101/');
+  assert.equal(vagas[1].url, 'https://jobs.gft.com/Peru/job/Dados-&-Sistemas/202/');
+  assert.deepEqual(consultas, [origem.url, vagas[1].url]);
+  assert.equal(vagas[1].descricao, 'Remoto');
+  caminho = 'https://externo.test/Peru/job/Dados/202/';
+  await assert.rejects(coletarVagas(origem, 'GFT Technologies'), /sem link de candidatura/);
+});
+
 test('um quadro vazio confirmado difere de bloqueio, totais ausentes e HTML desconhecido', async (t) => {
   const respostas = [
     ['https://jobs.ashbyhq.com/nubank', { jobs: [] }],

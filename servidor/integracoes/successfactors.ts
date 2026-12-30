@@ -1,4 +1,5 @@
 import { consultarDetalhes, type VagaColetada } from '../classificacao/classificador.ts';
+import { decodificarAtributo } from '../coleta/leitura-html.ts';
 import { guardar, dataPublicada, obter, texto, modalidadeInformada } from './comum.ts';
 
 const base = 'https://jobs.gft.com/go/brazil/4412501/';
@@ -54,7 +55,10 @@ export async function coletarSuccessFactors(
       throw new Error('A GFT não confirmou o intervalo de vagas na página.');
     total = Number(faixa[3]);
     for (const [, linha] of linhas) {
-      const link = linha.match(/<a\b[^>]*href="(\/job\/[^"]+\/(\d+)\/)"[^>]*>([\s\S]*?)<\/a>/i);
+      // A listagem brasileira também contém anúncios com o prefixo /Peru/.
+      const link = linha.match(
+        /<a\b[^>]*\shref="(\/(?:Peru\/)?job\/[^"]+\/(\d+)\/)"[^>]*>([\s\S]*?)<\/a>/i,
+      );
       if (!link) throw new Error('Anúncio da GFT sem link de candidatura.');
       const local = texto(linha.match(/<span class="jobLocation">([^<]*)/i)?.[1]);
       const modelo = modalidadeInformada(linha.match(/<span class="jobShifttype">([^<]*)/i)?.[1]);
@@ -62,7 +66,7 @@ export async function coletarSuccessFactors(
         idExterno: link[2],
         titulo: texto(link[3]),
         empresa,
-        url: new URL(link[1], base).href,
+        url: new URL(decodificarAtributo(link[1]), base).href,
         localidade: [modelo, local].filter(Boolean).join(' · '),
         descricao: '',
         publicadaEm: dataDaLista(
