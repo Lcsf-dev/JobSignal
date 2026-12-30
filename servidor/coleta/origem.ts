@@ -47,8 +47,20 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
     'www.brq.com/carreiras': 'https://brq.inhire.app/vagas',
     'radixeng.com.br/pessoas-e-carreiras': 'https://radix.inhire.app/vagas',
     'compassuol.gupy.io': 'https://aircompany.gupy.io/',
+    'carreira.inhire.com.br/carreiras-olist': 'https://olist.inhire.app/vagas',
+    'carreira.inhire.com.br/carreiras/contabilizei': 'https://contabilizei.inhire.app/vagas',
+    'www.nuvemshop.com.br/trabalhe-na-nuvemshop': 'https://nuvemshop-tiendanube.inhire.app/vagas',
+    'carreiras.quintoandar.com.br/vagas-abertas': 'https://job-boards.greenhouse.io/quintoandar',
+    'nu.com/pt/carreiras/departamentos/engineering': 'https://jobs.ashbyhq.com/nubank',
+    'jobs.ashbyhq.com/doctoralia-brasil': 'https://jobs.ashbyhq.com/docplanner',
   };
   if (Object.hasOwn(destinos, chave)) return identificarOrigem(destinos[chave]);
+  if (chave === 'jobs.ashbyhq.com/docplanner')
+    return {
+      plataforma: 'ashby',
+      identificador: 'docplanner',
+      url: 'https://jobs.ashbyhq.com/docplanner',
+    };
   if (chave === 'jobs.ashbyhq.com/nubank')
     return { plataforma: 'ashby', identificador: 'nubank', url: 'https://jobs.ashbyhq.com/nubank' };
   if (chave === 'jobs.gft.com/go/brazil/4412501')
@@ -82,6 +94,12 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
     )
   ) {
     const identificador = dominio === 'boards-api.greenhouse.io' ? partes[2] : partes[0];
+    if (['gympass', 'ifoodcarreiras', 'quintoandar'].includes(identificador))
+      return {
+        plataforma: 'greenhouse',
+        identificador,
+        url: 'https://job-boards.greenhouse.io/' + identificador,
+      };
     if (identificador && /^[a-z0-9_-]{2,80}$/i.test(identificador))
       return { plataforma: 'greenhouse', identificador, url: url.toString() };
   }
@@ -126,9 +144,18 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
   if (
     dominio === subdominio + '.gupy.io' &&
     !caminho &&
-    ['inmetrics', 'stefanini', 'aircompany', 'visagio', 'petros', 'globo', 'montreal'].includes(
-      subdominio,
-    )
+    [
+      'inmetrics',
+      'stefanini',
+      'aircompany',
+      'visagio',
+      'petros',
+      'globo',
+      'montreal',
+      'asaas',
+      'carreirasomie',
+      'gaudium',
+    ].includes(subdominio)
   ) {
     return { plataforma: 'gupy', identificador: subdominio, url: 'https://' + dominio + '/' };
   }
@@ -173,9 +200,15 @@ export function identificarOrigem(entrada: string): OrigemIdentificada {
     };
   }
   if (
-    ['mjv.inhire.app', 'dataside.inhire.app', 'brq.inhire.app', 'radix.inhire.app'].includes(
-      dominio,
-    ) &&
+    [
+      'mjv.inhire.app',
+      'dataside.inhire.app',
+      'brq.inhire.app',
+      'radix.inhire.app',
+      'olist.inhire.app',
+      'nuvemshop-tiendanube.inhire.app',
+      'contabilizei.inhire.app',
+    ].includes(dominio) &&
     /^\/vagas\/?$/i.test(url.pathname)
   ) {
     return {

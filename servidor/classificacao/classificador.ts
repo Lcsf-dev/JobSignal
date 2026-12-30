@@ -67,19 +67,23 @@ const areaTi =
 const brasil = /\b(brasil|brazil|br)\b/;
 // Nos quadros corporativos, a apresentação da empresa costuma mencionar software até em cargos de vendas.
 const foraDeTi =
-  /\b(redes sociais|desenvolvimento de negocios|vendas|pre vendas|recursos humanos|juridic\w*|legal intern|fiscal|tesouraria|cobranca|recrutamento|banco de talentos|talent pool|marketing|customer success|comercial|manutencao de equipamentos|hardware support)\b/;
+  /\b(redes sociais|desenvolvimento de negocios|recursos humanos|juridic\w*|legal intern|tesouraria|recrutamento|banco de talentos|talent pool|manutencao de equipamentos|hardware support)\b/;
 const redes = /\b(redes|network(?:ing)? (?:analyst|engineer|administrator|technician))\b/;
 const suporteFisico =
-  /\b(?:suporte|manutencao|reparo|montagem|help desk|field service)\b.{0,48}\b(?:hardware|computadores|impressoras|notebooks|perifericos)\b|\bhardware support\b/;
-const funcoesTi =
-  /\b(software|programa(?:dor\w*|cao)|developer|desenvolvedor\w*|desenvolvimento (?:de |web|mobile|front|back)(?:sistemas|aplicativos|apps|solucoes|integracoes|plataformas)?|front[ -]?end|back[ -]?end|full[ -]?stack|mobile|dados|data (?:engineer\w*|scien\w*|analy\w*|architect\w*)|analytics engineer\w*|bi|dba|qa|testes?(?: de software)?|quality assurance|sistemas|suporte tecnico|infraestrutura|devops|sre|ciberseguranca|cybersecurity|cloud|seguranca da informacao|tecnologia|ti|informatica|tech lead|machine learning|inteligencia artificial|ai (?:engineer|automation|tools|security)|engenh\w* de ia|automacao|sustentacao|implantacao|erp|platform engineer\w*|security engineer\w*|engineering (?:director|manager)|it (?:support|engineer|intern|analyst)|information technology)\b/;
+  /\b(?:suporte|manutencao|reparo|montagem|help desk|field service|problemas relacionados a)\b.{0,48}\b(?:hardware|computadores|impressoras|notebooks|perifericos)\b|\bhardware support\b/;
+const desenvolvimento =
+  /\b(software|programa(?:dor\w*|cao)|developer|desenvolvedor\w*|desenvolvimento (?:web|mobile|de (?:sistemas|aplicativos|apps|solucoes|integracoes|plataformas))|front[ -]?end|back[ -]?end|full[ -]?stack|mobile|qa|testes? de software|analista de testes|quality assurance|sistemas|erp|implantacao|sustentacao|automacao)\b/;
+const dadosIa =
+  /\b(dados|data (?:engineer\w*|scien\w*|analy\w*|architect\w*|annotation)|analytics engineer\w*|bi|dba|machine learning|inteligencia artificial|ai(?:\/ml)? (?:core|agents|builder|product|engineer|automation|tools|security)|engenh\w* de ia)\b/;
+const infraestrutura =
+  /\b(suporte tecnico|infra e suporte|infraestrutura|infrastructure|devops|sre|site reliability|ciberseguranca|cybersecurity|cloud|seguranca da informacao|information security|secops|endpoint engineering|technology risk|tecnologia|ti|informatica|tech lead(?:er)?|(?:salesforce|platform|security) engineer\w*|engineering (?:director|manager)|it (?:support|engineer|intern|analyst)|information technology)\b/;
 
 export function tituloDeTi(valor: string): boolean {
   const titulo = normalizar(valor);
   return (
     !foraDeTi.test(titulo) &&
     !suporteFisico.test(titulo) &&
-    (funcoesTi.test(titulo) || redes.test(titulo))
+    [desenvolvimento, dadosIa, infraestrutura, redes].some((padrao) => padrao.test(titulo))
   );
 }
 const restricaoExterior =
@@ -124,11 +128,14 @@ export function classificar(
     };
   }
   // O título fornece o nível. Os outros dados ajudam a avaliar forma de trabalho e localização.
-  const tipo = nivel(titulo, tiposAtivos);
+  const tipo =
+    nivel(titulo, tiposAtivos) ?? nivel(normalizar(vaga.detalhes?.contratacao ?? ''), tiposAtivos);
   const { modalidade, negaRemoto, noturna, ufs } = caracteristicas;
   if (vaga.detalhes) {
     if (
       foraDeTi.test(titulo) ||
+      (/\b(vendas|fiscal|cobranca|marketing|customer success|comercial)\b/.test(titulo) &&
+        !tituloDeTi(titulo)) ||
       suporteFisico.test(titulo) ||
       (/\b(suporte|tecnico|help desk|field service)\b/.test(titulo) &&
         suporteFisico.test(normalizar(vaga.descricao)))
@@ -230,7 +237,7 @@ export function classificar(
 
   if (
     vaga.detalhes
-      ? !tituloDeTi(titulo) && !funcoesTi.test(normalizar(vaga.detalhes.requisitos ?? ''))
+      ? !tituloDeTi(titulo) && !tituloDeTi(vaga.detalhes.requisitos ?? '')
       : !areaTi.test(texto)
   )
     motivosPendentes.push('Área de TI não confirmada.');

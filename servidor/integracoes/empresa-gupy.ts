@@ -1,9 +1,19 @@
 // A página pública contém uma lista em JSON. Conferimos o total antes de consultar detalhes dos níveis selecionados.
 import type { VagaColetada } from '../classificacao/classificador.ts';
 import { textoDaPagina } from '../coleta/leitura-html.ts';
-import { consultarDetalhes } from '../classificacao/classificador.ts';
+import { consultarDetalhes, tituloDeTi } from '../classificacao/classificador.ts';
 import { obterTexto } from '../coleta/consultas.ts';
-import { modalidadeInformada, registro, texto, type Registro } from './comum.ts';
+import { modalidadeInformada, registro, texto, complementarVaga, type Registro } from './comum.ts';
+
+const quadrosTi = ['asaas', 'carreirasomie', 'gaudium'];
+const contratos = new Map([
+  ['vacancy_type_effective', 'Efetivo'],
+  ['vacancy_type_internship', 'Estágio'],
+  ['vacancy_type_intern', 'Estágio'],
+  ['vacancy_type_trainee', 'Trainee'],
+  ['vacancy_type_apprentice', 'Aprendiz'],
+  ['vacancy_type_temporary', 'Temporário'],
+]);
 
 // Lemos os dados incorporados ao HTML e conferimos se o subdomínio corresponde à empresa esperada na Gupy.
 function dadosDaPagina(html: string, subdominio: string): Registro {
@@ -73,7 +83,7 @@ function lerAnuncios(
     }
     identificadores.add(String(id));
     const trabalho = registro(item['workplace']);
-    return {
+    const vaga = {
       idExterno: String(id),
       titulo,
       empresa,
@@ -81,6 +91,9 @@ function lerAnuncios(
       localidade: localidade(trabalho['workplaceType'], registro(trabalho['address'])),
       descricao: texto(item['department']),
     };
+    return quadrosTi.includes(subdominio)
+      ? complementarVaga(vaga, { contratacao: contratos.get(texto(item['type'])) })
+      : vaga;
   });
 }
 
@@ -98,7 +111,13 @@ export async function coletarEmpresaGupy(
   // Algumas empresas usam uma marca pública diferente do domínio interno da Gupy.
   // Nesses casos, a listagem e o detalhe devem ter o mesmo identificador da empresa.
   const empresaId = dados['careerPage'] && registro(dados['careerPage'])['companyId'];
-  const selecionadas = vagas.filter((vaga) => consultarDetalhes(vaga.titulo, tipos));
+  const selecionadas = vagas.filter(
+    (vaga) =>
+      consultarDetalhes(vaga.titulo, tipos) ||
+      consultarDetalhes(vaga.detalhes?.contratacao ?? '', tipos),
+  );
+  if (quadrosTi.includes(subdominio))
+    selecionadas.push(...vagas.filter((v) => !selecionadas.includes(v) && tituloDeTi(v.titulo)));
   // Mesmo em um quadro grande, todos os resumos passam pelos filtros. Só os detalhes
   // exigem novas chamadas. Limitamos esse complemento para respeitar a cota do Worker.
   for (const vaga of selecionadas.slice(0, 30)) {
@@ -132,7 +151,21 @@ export async function coletarEmpresaGupy(
       .map(texto)
       .filter(Boolean)
       .join(' · ')
-      .slice(0, 3000);
+      .slice(0, vaga.detalhes ? 12000 : 3000);
+    if (vaga.detalhes) {
+      const habilidades = item['skills'];
+      complementarVaga(vaga, {
+        contratacao: contratos.get(texto(item['jobType'])) ?? vaga.detalhes.contratacao,
+        requisitos: texto(item['prerequisites']),
+        tecnologias: Array.isArray(habilidades)
+          ? habilidades
+              .map((h) => texto(h?.name ?? h))
+              .filter(Boolean)
+              .join(', ')
+          : undefined,
+        inscricoesAte: texto(item['registerEndDate']),
+      });
+    }
     // Uma data reconhecida pode ser armazenada em formato padronizado.
     const publicada = texto(item['publishedAt']);
     if (Number.isFinite(Date.parse(publicada)))

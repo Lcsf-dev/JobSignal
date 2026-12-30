@@ -1,7 +1,7 @@
 import { coletarAccenture } from '../integracoes/accenture.ts';
 import { coletarSmartRecruiters } from '../integracoes/smartrecruiters.ts';
 import { coletarSuccessFactors } from '../integracoes/successfactors.ts';
-import { coletarAshby } from '../integracoes/ashby.ts';
+import { coletarAshby, coletarGrupoDocplanner } from '../integracoes/ashby.ts';
 import { coletarVagasLever } from '../integracoes/lever.ts';
 import { coletarNttData } from '../integracoes/nttdata.ts';
 import { coletarRecrutai } from '../integracoes/recrutai.ts';
@@ -103,7 +103,10 @@ export async function coletarVagas(
   }
   // As integrações restantes dependem de um identificador extraído do endereço da fonte.
   if (!origem.identificador) throw new Error('Integração pendente para esta fonte.');
-  if (origem.plataforma === 'ashby') return coletarAshby(empresa, origem.identificador);
+  if (origem.plataforma === 'ashby')
+    return origem.identificador === 'docplanner'
+      ? coletarGrupoDocplanner()
+      : coletarAshby(empresa, origem.identificador);
   if (origem.plataforma === 'recrutai') {
     return coletarRecrutai(empresa, origem.url, origem.identificador, tipos);
   }
