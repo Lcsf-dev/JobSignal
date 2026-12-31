@@ -110,19 +110,34 @@
         <h2>Agenda diária</h2>
         <p>Horário de Brasília. A busca manual continua disponível durante a pausa.</p>
         <div class="campos">
-          <label
-            >Primeira busca<input
+          <div>
+            <label class="opcao">
+              <input type="checkbox" name="manha_ativa" [(ngModel)]="configuracao.manha_ativa" />
+              Primeira busca
+            </label>
+            <input
               type="time"
+              aria-label="Horário da primeira busca"
               required
               name="manha"
-              [(ngModel)]="configuracao.horario_manha" /></label
-          ><label
-            >Segunda busca<input
+              [disabled]="!configuracao.manha_ativa"
+              [(ngModel)]="configuracao.horario_manha"
+            />
+          </div>
+          <div>
+            <label class="opcao">
+              <input type="checkbox" name="noite_ativa" [(ngModel)]="configuracao.noite_ativa" />
+              Segunda busca
+            </label>
+            <input
               type="time"
+              aria-label="Horário da segunda busca"
               required
               name="noite"
+              [disabled]="!configuracao.noite_ativa"
               [(ngModel)]="configuracao.horario_noite"
-          /></label>
+            />
+          </div>
         </div>
         <label class="opcao"
           ><input type="checkbox" name="pausa" [(ngModel)]="configuracao.pausado" />Pausar buscas

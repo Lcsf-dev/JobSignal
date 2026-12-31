@@ -1,6 +1,13 @@
 import { Injectable, signal } from '@angular/core';
 import { Comunicacao } from '../nucleo/comunicacao';
-import { abas, type Aba, type Estado, type Vaga, type Configuracao } from '../modelos/dados';
+import {
+  abas,
+  type Aba,
+  type Estado,
+  type Vaga,
+  type Configuracao,
+  type Execucao,
+} from '../modelos/dados';
 
 // Coordena a sessão. Cada página carrega sua lista apenas quando fica visível.
 // O Angular cria uma sessão compartilhada por toda a aplicação.
@@ -25,8 +32,11 @@ export class Sessao {
   private versao = 0;
   private temporizador?: ReturnType<typeof setTimeout>;
   private leitura = 0;
+  private iniciada?: number;
+  private horarioConsultado?: string;
   // Ao recarregar esta aba, tentamos recuperar e validar a chave que ficou no navegador.
   constructor() {
+    document.addEventListener('visibilitychange', () => this.programar());
     const chave = sessionStorage.getItem('jobsignal_token');
     if (chave) {
       this.restaurando.set(true);
@@ -51,6 +61,8 @@ export class Sessao {
     this.api.encerrar();
     sessionStorage.removeItem('jobsignal_token');
     this.estado.set(null);
+    this.iniciada = undefined;
+    this.horarioConsultado = undefined;
     this.ocupado.set(false);
     this.aba.set('painel');
     this.filtros = {};
@@ -101,7 +113,7 @@ export class Sessao {
     // O cabeçalho é fixo. Receber foco não deve deslocar o título para trás dele.
     document.getElementById('conteudo')?.focus({ preventScroll: true });
   }
-  // Acompanhar apenas o resumo diminui o número de chamadas durante uma busca.
+  // O resumo completo é carregado no acesso, nas ações do usuário e ao concluir uma busca.
   async resumo() {
     // Numeramos as consultas para ignorar respostas antigas que cheguem fora de ordem.
     const leitura = ++this.leitura;
@@ -109,6 +121,8 @@ export class Sessao {
     const ultima = this.estado()?.ultimaExecucao?.id;
     const estado = await this.api.pedir<Estado>('estado');
     if (leitura !== this.leitura) return;
+    this.iniciada = undefined;
+    if (estado.proximaBusca !== this.horarioConsultado) this.horarioConsultado = undefined;
     this.estado.set(estado);
     if (
       !estado.execucaoAtiva &&
@@ -119,26 +133,49 @@ export class Sessao {
     }
     this.programar();
   }
-  // Antes de agendar a próxima leitura, descartamos o temporizador anterior.
-  private programar() {
+  // Em repouso o navegador só acorda no horário previsto, sem consultas periódicas.
+  private programar(falhas = 0) {
     clearTimeout(this.temporizador);
-    if (!this.estado()) return;
+    const estado = this.estado();
+    if (!estado || document.hidden || falhas >= 3) return;
+    const id = this.iniciada ?? estado.execucaoAtiva?.id;
+    if (!id && (!estado.proximaBusca || estado.proximaBusca === this.horarioConsultado)) return;
+    const espera = id
+      ? 4000
+      : Date.parse(estado.proximaBusca!.replace(' ', 'T') + ':00-03:00') + 10000 - Date.now();
     this.temporizador = setTimeout(
       async () => {
-        if (this.ocupado()) {
-          this.programar();
-          return;
-        }
+        if (document.hidden) return;
+        if (this.ocupado()) return this.programar(falhas);
         try {
-          await this.resumo();
+          await this.progresso(id);
         } catch (erro) {
           this.falha(erro);
-          this.programar();
+          this.programar(falhas + 1);
         }
       },
-      // Consultamos a cada quatro segundos durante a busca e a cada minuto em repouso.
-      this.estado()?.execucaoAtiva ? 4000 : 60000,
+      Math.max(4000, espera, falhas * 10000),
     );
+  }
+
+  private async progresso(id?: number) {
+    const leitura = this.leitura;
+    const caminho = id ? 'execucoes/' + id + '/progresso' : 'execucoes/progresso';
+    const busca = await this.api.pedir<Execucao | null>(caminho);
+    const estado = this.estado();
+    if (!estado || leitura !== this.leitura || document.hidden) return;
+    if (busca && ['pendente', 'em_andamento'].includes(busca.estado)) {
+      this.iniciada = undefined;
+      this.estado.set({ ...estado, execucaoAtiva: busca });
+      this.programar();
+    } else {
+      await this.resumo();
+      // Se o relógio do computador estiver adiantado, evite repetir o mesmo horário em laço.
+      if (!id && estado.proximaBusca && estado.proximaBusca === this.estado()?.proximaBusca) {
+        this.horarioConsultado = estado.proximaBusca;
+        this.programar();
+      }
+    }
   }
   // A atualização manual pede outro resumo e avisa às listas para repetir suas consultas.
   atualizar() {
@@ -150,10 +187,15 @@ export class Sessao {
   // Com um identificador consultamos apenas um site. Sem ele, pedimos todas as fontes ativas.
   buscar(fonte?: number) {
     return this.acao(async () => {
-      await this.api.pedir('executar' + (fonte ? '?fonte=' + fonte : ''), 'POST');
-      await this.resumo();
-      this.revisao.update((n) => n + 1);
+      const { execucaoId } = await this.api.pedir<{ execucaoId: number }>(
+        'executar' + (fonte ? '?fonte=' + fonte : ''),
+        'POST',
+      );
       this.aviso.set('Busca solicitada. Confira o progresso no painel.');
+      this.iniciada = execucaoId;
+      this.programar();
+      if (!document.hidden) await this.progresso(execucaoId);
+      if (this.aba() === 'historico') this.revisao.update((n) => n + 1);
     });
   }
   // Registramos a leitura do anúncio separadamente do interesse ou da candidatura.

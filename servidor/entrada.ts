@@ -2,6 +2,7 @@ import type { Ambiente } from './ambiente.ts';
 import { api } from './api/rotas.ts';
 import { resposta } from './api/respostas.ts';
 import { agendar } from './agendamento/agenda.ts';
+export { AgendaJobSignal } from './agendamento/alarme.ts';
 import { processarTarefa } from './filas/processamento.ts';
 // As três entradas do Worker recebem pedidos HTTP, horários do agendador e mensagens da fila.
 // A Cloudflare chama uma destas três funções de acordo com a origem do evento.
@@ -23,7 +24,7 @@ export default {
       return resposta({ erro: 'Não foi possível concluir a operação.' }, 500);
     }
   },
-  // O relógio da Cloudflare informa o instante previsto para o agendamento.
+  // Compatibilidade com eventos já enviados pelo cron anterior à publicação.
   async scheduled(controlador: ScheduledController, ambiente: Ambiente): Promise<void> {
     await agendar(ambiente, new Date(controlador.scheduledTime));
   },

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
-import aplicacao from '../entrada.ts';
+import aplicacao, { AgendaJobSignal } from '../entrada.ts';
 // Cada cenário recebe sua própria aplicação simulada com banco, fila e limites independentes.
 function simular(t) {
   const banco = new DatabaseSync(':memory:');
@@ -64,6 +64,30 @@ function simular(t) {
     },
     FILA: { sendBatch: async (itens) => fila.push(...itens) },
   };
+  const memoria = new Map();
+  let alarme = null;
+  const storage = {
+    get: async (nome) => memoria.get(nome),
+    put: async (nome, valor) => memoria.set(nome, valor),
+    setAlarm: async (hora) => {
+      alarme = hora;
+    },
+    deleteAlarm: async () => {
+      alarme = null;
+    },
+    transaction: async (executar) => executar(storage),
+  };
+  const agenda = new AgendaJobSignal(
+    {
+      storage,
+      blockConcurrencyWhile: async (acao) => acao(),
+    },
+    ambiente,
+  );
+  ambiente.AGENDA = {
+    idFromName: (nome) => nome,
+    get: () => ({ fetch: (url, opcoes) => agenda.fetch(new Request(url, opcoes)) }),
+  };
   // O auxiliar envia pedidos à entrada real da API sem abrir uma porta de rede.
   const api = async (rota, method = 'GET', dados) => {
     let r = await aplicacao.fetch(
@@ -103,9 +127,127 @@ function simular(t) {
     throw Error('Internet desabilitada para este teste');
   };
 
-  return { api, ambiente, executarTarefa, banco, fila, consultas: () => consultas };
+  return {
+    api,
+    ambiente,
+    executarTarefa,
+    banco,
+    fila,
+    consultas: () => consultas,
+    agenda,
+    alarme: () => alarme,
+    memoria,
+  };
 }
 import { horariosDevidos } from '../agendamento/horarios.ts';
+
+test('salva todas as combinações da agenda e preserva os horários durante a pausa', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2030-02-10T12:00:00Z') });
+  const { api, alarme, agenda, consultas } = simular(t);
+  const original = (await api('estado'))[1].configuracao;
+  assert.equal(original.manha_ativa, true);
+  assert.equal(original.noite_ativa, true);
+  const dados = {
+    ...original,
+    horario_manha: '10:00',
+    horario_noite: '22:00',
+    email_ativo: false,
+    incluir_pcd: false,
+    incluir_mulheres: true,
+  };
+  for (const [manha_ativa, noite_ativa, pausado, hora] of [
+    [true, true, false, '10:00'],
+    [false, true, false, '22:00'],
+    [true, false, false, '10:00'],
+    [false, false, false, null],
+    [false, true, true, null],
+    [false, true, false, '22:00'],
+  ]) {
+    const corpo = { ...dados, manha_ativa, noite_ativa, pausado };
+    assert.equal((await api('configuracao', 'PUT', corpo))[0], 200);
+    const painel = (await api('estado'))[1];
+    assert.equal(painel.configuracao.manha_ativa, manha_ativa);
+    assert.equal(painel.configuracao.noite_ativa, noite_ativa);
+    assert.equal(painel.configuracao.horario_manha, '10:00');
+    assert.equal(painel.configuracao.horario_noite, '22:00');
+    assert.equal(painel.proximaBusca, hora ? '2030-02-10 ' + hora : null);
+    assert.equal(alarme(), hora ? Date.parse('2030-02-10T' + hora + ':00-03:00') : null);
+    const antes = consultas();
+    await agenda.alarm();
+    assert.equal(consultas(), antes);
+  }
+  assert.equal(
+    (await api('configuracao', 'PUT', { ...dados, pausado: false, horario_noite: '10:00' }))[0],
+    400,
+  );
+  assert.equal(
+    (await api('configuracao', 'PUT', { ...dados, pausado: false, noite_ativa: 'sim' }))[0],
+    400,
+  );
+});
+
+test('alarme executa só o segundo horário, não duplica e cancela a revisão ao concluir', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2030-02-10T12:00:00Z') });
+  const { banco, api, alarme, agenda, fila, executarTarefa, consultas } = simular(t);
+  banco.exec("UPDATE configuracao SET manha_ativa=0, horario_noite='22:00'");
+  await api('fontes', 'POST', apinfo);
+  await api('estado');
+  t.mock.timers.setTime(Date.parse('2030-02-10T13:00:00Z'));
+  await agenda.alarm();
+  assert.equal(fila.length, 0);
+  t.mock.timers.setTime(alarme());
+  await agenda.alarm();
+  assert.equal(fila.length, 1);
+  const execucao = banco.prepare('SELECT id,chave FROM execucoes').get();
+  assert.equal(execucao.chave, '2030-02-10:2:22:00');
+  const antes = consultas();
+  const progresso = await api('execucoes/' + execucao.id + '/progresso');
+  assert.equal(progresso[1].id, execucao.id);
+  assert.equal(consultas() - antes, 1);
+  await agenda.alarm();
+  assert.equal(fila.length, 1);
+  banco.exec('UPDATE fontes SET ativa=0');
+  assert.equal(await executarTarefa(), 'confirmada');
+  assert.equal(alarme(), Date.parse('2030-02-11T22:00:00-03:00'));
+  assert.equal((await api('execucoes/progresso'))[1].estado, 'concluida');
+});
+
+test('o alarme preserva tentativas de e-mail pendentes e para ao atingir o limite', async (t) => {
+  const { api, banco, alarme, ambiente } = simular(t);
+  ambiente.GMAIL_APP_PASSWORD = 'senha-ficticia';
+  banco.exec(`UPDATE configuracao SET pausado=1,email_ativo=1;
+    INSERT INTO execucoes (chave, prevista_em, estado, email_estado, email_tentativas, email_tentado_em)
+    VALUES ('manual:1', CURRENT_TIMESTAMP, 'concluida', 'erro', 2, CURRENT_TIMESTAMP)`);
+  const dados = (await api('estado'))[1].configuracao;
+  assert.ok(alarme());
+  banco.exec('UPDATE execucoes SET email_tentativas=3');
+  const [status] = await api('configuracao', 'PUT', {
+    ...dados,
+    pausado: true,
+    incluir_pcd: false,
+    incluir_mulheres: false,
+    email_ativo: true,
+  });
+  assert.equal(status, 200);
+  assert.equal(alarme(), null);
+});
+
+test('a pausa permite busca manual e recuperação de mensagens perdidas sem acordar depois', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2030-02-10T12:00:00Z') });
+  const { banco, api, alarme, agenda, fila, executarTarefa } = simular(t);
+  banco.exec('UPDATE configuracao SET pausado=1');
+  await api('fontes', 'POST', apinfo);
+  assert.equal((await api('executar', 'POST'))[0], 202);
+  assert.ok(alarme());
+  fila.length = 0;
+  banco.exec("UPDATE tarefas SET enfileirada_em=datetime('now','-25 minutes')");
+  t.mock.timers.setTime(alarme());
+  await agenda.alarm();
+  assert.equal(fila.length, 1);
+  banco.exec('UPDATE fontes SET ativa=0');
+  await executarTarefa();
+  assert.equal(alarme(), null);
+});
 import { classificar } from '../classificacao/classificador.ts';
 import { coletarVagas } from '../coleta/fontes.ts';
 import { identificarOrigem } from '../coleta/origem.ts';

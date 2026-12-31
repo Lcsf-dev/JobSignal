@@ -456,6 +456,9 @@ js-cartao:nth-of-type(3n) .avatar {
   padding: 11px 14px;
   font-size: 14px;
 }
+.preferencias .opcao + input[type='time'] {
+  margin-top: 6px;
+}
 .preferencias .opcao:has(:checked) {
   background: var(--celeste);
   border-color: color-mix(in srgb, var(--azul) 32%, var(--borda));

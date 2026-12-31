@@ -39,6 +39,10 @@
     "producers": [{ "binding": "FILA", "queue": "jobsignal-buscas" }],
     "consumers": [{ "queue": "jobsignal-buscas", "max_batch_size": 1, "max_retries": 2 }],
   },
-  // A cada cinco minutos o Worker verifica a agenda e o trabalho pendente.
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // O próximo horário e a recuperação de trabalho pendente compartilham um alarme.
+  "durable_objects": {
+    "bindings": [{ "name": "AGENDA", "class_name": "AgendaJobSignal" }],
+  },
+  "migrations": [{ "tag": "v1-agenda", "new_sqlite_classes": ["AgendaJobSignal"] }],
+  "triggers": { "crons": [] },
 }

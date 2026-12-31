@@ -27,7 +27,7 @@ Aplicação pessoal para acompanhar vagas de tecnologia em estágio, trainee, j�
 | Interface | Angular | Painel, filtros, histórico e ajustes |
 | Aplicação | Cloudflare Workers | API, coleta, classificação e envio de notificações |
 | Persistência | Cloudflare D1 | Configurações, fontes, vagas, execuções e histórico |
-| Processamento | Cloudflare Queues e Cron Triggers | Buscas em segundo plano e agendamento |
+| Processamento | Cloudflare Queues e Durable Objects Alarms | Buscas em segundo plano e agendamento |
 | Arquivos estáticos | Cloudflare Workers Assets | Interface compilada |
 
 ## Mapa do código
@@ -117,9 +117,11 @@ O envio por OAuth 2.0 também é suportado quando os segredos `GMAIL_CLIENT_ID`,
 
 O Wrangler lê `migracoes/`. Os nomes de 0001 a 0010 foram preservados para manter o histórico do D1. Confira se as pendências correspondem à instalação. A migração 0011 acrescenta leitura, ausência de vagas e recuperação da fila. A 0012 salva o perfil de trabalho e as características das vagas. A [migração 0013](migracoes/0013_empresas.sql) inclui ou reaproveita 22 fontes sem redefinir horários, preferências ou candidaturas. Programe a atualização do Worker junto com a migração, fora do horário das buscas. As colunas dos anúncios existentes são preenchidas nas próximas coletas.
 
+A migração 0016 mantém os dois horários selecionados e respeita a pausa existente. Em **Agenda diária**, desmarque qualquer horário para desativá-lo sem apagar a hora. A pausa geral conserva ambas as seleções. A busca manual continua disponível.
+
 ## ☁️ Publicação
 
-O `wrangler.jsonc` define Worker, banco D1, fila, recursos de limitação de taxa, arquivos estáticos e gatilho de agendamento. Em uma conta nova, provisionar o banco e a fila exige atualizar o identificador do D1 nesse arquivo. Na conta já configurada, aplique apenas as novas migrações antes de publicar:
+O `wrangler.jsonc` define Worker, banco D1, fila, recursos de limitação de taxa, arquivos estáticos e o Durable Object da agenda. Em uma conta nova, provisionar o banco e a fila exige atualizar o identificador do D1 nesse arquivo. Na conta já configurada, aplique apenas as novas migrações antes de publicar.
 
 ```powershell
 npm run db:remoto
@@ -127,6 +129,8 @@ npm run publicar
 ```
 
 `npm run publicar` compila o Angular e publica o Worker com seus arquivos estáticos. Cadastre `ACESSO_TOKEN` e `EMAIL_ENCRYPTION_KEY` como segredos do Worker com `npx wrangler secret put NOME_DO_SEGREDO`; nunca inclua valores reais no repositório. `GECKO_API_KEY` não é usada nas buscas, mesmo se já estiver configurada no ambiente publicado.
+
+Após a primeira publicação com a agenda por alarmes, abra o painel autenticado antes do próximo horário. O primeiro acesso a `/api/estado` programa o alarme. Confirme a previsão no painel. Depois disso a agenda permanece ativa com o navegador fechado e só programa revisões enquanto houver trabalho pendente. O vencimento das vagas é conferido nas buscas, nas revisões e ao consultar o painel ou as vagas.
 
 ## ✅ Verificação
 

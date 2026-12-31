@@ -55,7 +55,11 @@ export class Preferencias {
     return this.sessao.acao(async () => {
       if (!this.configuracao.tipos.length || !this.configuracao.perfil.modalidades.length)
         throw Error('Selecione pelo menos um nível e uma modalidade.');
-      if (this.configuracao.horario_manha === this.configuracao.horario_noite)
+      if (
+        this.configuracao.manha_ativa &&
+        this.configuracao.noite_ativa &&
+        this.configuracao.horario_manha === this.configuracao.horario_noite
+      )
         throw Error('Escolha dois horários diferentes.');
       await this.sessao.api.pedir('configuracao', 'PUT', this.configuracao);
       await this.sessao.resumo();

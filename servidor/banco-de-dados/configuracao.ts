@@ -5,7 +5,7 @@ import type { Configuracao, Ambiente } from '../ambiente.ts';
 export async function configuracaoAtual(db: D1Database): Promise<Configuracao> {
   const item = await db
     .prepare(
-      'SELECT horario_manha, horario_noite, tipos, perfil, pausado, incluir_pcd, incluir_mulheres, email_remetente, email_destinatario, email_ativo, atualizado_em FROM configuracao WHERE id = 1',
+      'SELECT horario_manha, horario_noite, manha_ativa, noite_ativa, tipos, perfil, pausado, incluir_pcd, incluir_mulheres, email_remetente, email_destinatario, email_ativo, atualizado_em FROM configuracao WHERE id = 1',
     )
     .first<Configuracao>();
   // A primeira migração prepara o registro inicial. Sem ele, a busca fica sem parâmetros.

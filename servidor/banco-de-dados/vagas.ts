@@ -84,7 +84,8 @@ export async function gravarVagas(
           encerrada_em=CASE WHEN datetime(coalesce(item.value->>'inscricoesAte', inscricoes_ate)) <= CURRENT_TIMESTAMP
                             THEN coalesce(encerrada_em,CURRENT_TIMESTAMP) ELSE NULL END
          FROM json_each(?) AS item
-         WHERE vagas.fonte_id=? AND vagas.id_externo=item.value->>'id'`,
+         WHERE vagas.id=(SELECT alvo.id FROM vagas AS alvo
+           WHERE alvo.fonte_id=? AND alvo.id_externo=item.value->>'id')`,
         )
         .bind(lote, fonte),
     ]);

@@ -18,6 +18,8 @@ export interface Configuracao {
   perfil: { modalidades: string[]; noturnas: boolean; estados: string[] };
   horario_manha: string;
   horario_noite: string;
+  manha_ativa: boolean;
+  noite_ativa: boolean;
   tipos: Tipo[];
   pausado: boolean | number;
   incluir_pcd: boolean | number;

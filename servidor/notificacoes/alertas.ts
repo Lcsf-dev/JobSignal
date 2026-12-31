@@ -143,7 +143,8 @@ export async function notificarExecucao(ambiente: Ambiente, execucaoId: number):
 export async function notificarPendentes(ambiente: Ambiente): Promise<void> {
   if (!(await configuracaoAtual(ambiente.DB)).email_ativo) return;
   const execucoes = await ambiente.DB.prepare(
-    `SELECT id FROM execucoes WHERE estado = 'concluida' AND
+    `SELECT id FROM execucoes WHERE estado = 'concluida'
+    AND email_estado IN ('pendente','erro','enviando','configuracao_pendente','desativado') AND
     (email_estado IN ('pendente','configuracao_pendente','desativado') OR
       (email_estado = 'erro' AND email_tentativas < 3 AND email_tentado_em < datetime('now', '-5 minutes')) OR
       (email_estado = 'enviando' AND email_tentado_em < datetime('now', '-15 minutes')))

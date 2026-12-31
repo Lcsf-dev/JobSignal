@@ -1,6 +1,7 @@
 import type { Ambiente } from '../ambiente.ts';
 import { sincronizarFontes } from '../banco-de-dados/configuracao.ts';
 import { notificarExecucao } from '../notificacoes/alertas.ts';
+import { avisarAgenda } from '../agendamento/controle.ts';
 
 // Uma mesma chave agendada pode chegar duas vezes. Somente a primeira cria tarefas.
 // Uma execução agrupa o trabalho da busca. Cada site participante gera uma tarefa.
@@ -101,9 +102,9 @@ export async function revisarExecucoes(ambiente: Ambiente, id: number | null = n
  erros=(SELECT count(*) FROM tarefas WHERE execucao_id=execucoes.id AND estado IN ('erro','erro_final')),
  estado=CASE WHEN ${completa} THEN 'concluida' ELSE 'em_andamento' END,
  concluida_em=CASE WHEN ${completa} THEN CURRENT_TIMESTAMP ELSE NULL END
- WHERE estado IN ('pendente','em_andamento') AND total_fontes>0 AND (? IS NULL OR id=?)`,
+ WHERE estado IN ('pendente','em_andamento') AND total_fontes>0 ${id === null ? '' : 'AND id=?'}`,
   )
-    .bind(id, id)
+    .bind(...(id === null ? [] : [id]))
     .run();
 }
 // Ao terminar um site, registramos o resultado e recalculamos a situação da busca inteira.
@@ -131,6 +132,12 @@ export async function concluirTarefa(
       await notificarExecucao(ambiente, execucaoId);
     } catch (erro) {
       console.error('Falha ao preparar aviso', execucaoId, erro);
+    }
+    // Se o aviso falhar, a revisão já agendada continua garantindo a recuperação.
+    try {
+      await avisarAgenda(ambiente, 'concluir');
+    } catch (erro) {
+      console.error('Falha ao atualizar a agenda', execucaoId, erro);
     }
   }
 }

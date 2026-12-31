@@ -69,10 +69,21 @@
     <section class="cartao proxima">
       <strong><js-icone nome="relogio" /> Próxima busca automática</strong>
       <h2>{{ previsao(estado.proximaBusca) }}</h2>
-      <small
-        >Horário de Brasília · {{ estado.configuracao.horario_manha }} e
-        {{ estado.configuracao.horario_noite }}</small
-      >
+      <small>
+        Horário de Brasília
+        @if (estado.proximaBusca) {
+          ·
+          @if (estado.configuracao.manha_ativa) {
+            {{ estado.configuracao.horario_manha }}
+          }
+          @if (estado.configuracao.manha_ativa && estado.configuracao.noite_ativa) {
+            e
+          }
+          @if (estado.configuracao.noite_ativa) {
+            {{ estado.configuracao.horario_noite }}
+          }
+        }
+      </small>
       <button (click)="sessao.navegar('ajustes')">Ajustar horários</button>
     </section>
     <section class="cartao ultima">

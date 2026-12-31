@@ -69,9 +69,9 @@
       }
     </nav>
     <!-- O indicador acompanha a pausa real da agenda configurada no servidor. -->
-    <div class="monitoramento" [class.pausado]="sessao.estado()?.configuracao?.pausado">
+    <div class="monitoramento" [class.pausado]="!sessao.estado()?.proximaBusca">
       <strong
-        >Monitoramento {{ sessao.estado()?.configuracao?.pausado ? 'pausado' : 'ativo' }}</strong
+        >Monitoramento {{ sessao.estado()?.proximaBusca ? 'ativo' : 'pausado' }}</strong
       ><small>Buscas automáticas</small>
     </div>
     <button class="sair" (click)="sair()"><js-icone nome="sair" />Sair da sessão</button>

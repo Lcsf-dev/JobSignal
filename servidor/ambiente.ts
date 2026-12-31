@@ -3,6 +3,7 @@ import type { TipoVaga } from './classificacao/classificador.ts';
 // A Cloudflare entrega estes recursos ao Worker. A interface descreve o que o servidor pode acessar.
 export interface Ambiente {
   DB: D1Database;
+  AGENDA: DurableObjectNamespace;
   FILA: Queue<{ tarefaId: number }>;
   ASSETS: Fetcher;
   // O navegador remoto é usado quando a página precisa executar JavaScript para exibir as vagas.
@@ -22,6 +23,8 @@ export interface Ambiente {
 export interface Configuracao {
   horario_manha: string;
   horario_noite: string;
+  manha_ativa: number;
+  noite_ativa: number;
   tipos: string;
   perfil: string;
   pausado: number;

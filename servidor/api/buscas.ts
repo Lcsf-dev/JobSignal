@@ -1,6 +1,8 @@
 import { type Ambiente } from '../ambiente.ts';
 import { criarExecucao, revisarExecucoes } from '../filas/execucoes.ts';
 import { resposta } from './respostas.ts';
+import { avisarAgenda } from '../agendamento/controle.ts';
+import { encerrarVencidas } from '../agendamento/agenda.ts';
 
 // Exibe o resultado individual de cada fonte da busca selecionada.
 export async function consultarTarefas(ambiente: Ambiente, id: number): Promise<Response> {
@@ -51,6 +53,8 @@ export async function iniciarBusca(
       409,
     );
   // A criação registra o trabalho. A fila permite responder ao painel sem esperar pelos sites.
+  await encerrarVencidas(ambiente);
+  await avisarAgenda(ambiente, 'acompanhar');
   const execucao = await criarExecucao(
     ambiente,
     `manual:${Date.now()}`,

@@ -2,6 +2,8 @@ import { type Ambiente } from '../ambiente.ts';
 import { resposta, respostaLimite, compararToken, dentroDoLimite } from './respostas.ts';
 import { listar } from './listas.ts';
 import { consultarPainel } from './painel.ts';
+import { avisarAgenda } from '../agendamento/controle.ts';
+import { encerrarVencidas } from '../agendamento/agenda.ts';
 import { salvarPreferencias, gravarCredencial, testarEnvio } from './preferencias.ts';
 import { verificarIntegracao, cadastrarFonte, editarFonte, removerFonte } from './fontes.ts';
 import { atualizarVaga } from './vagas.ts';
@@ -32,10 +34,15 @@ export async function api(requisicao: Request, ambiente: Ambiente): Promise<Resp
     return respostaLimite();
 
   // Após validar a sessão, cada caminho leva ao módulo do mesmo assunto.
+  if (metodo === 'GET' && (caminho === '/api/estado' || caminho === '/api/vagas'))
+    await encerrarVencidas(ambiente);
   if (metodo === 'GET' && ['/api/fontes', '/api/vagas', '/api/execucoes'].includes(caminho))
     return listar(ambiente.DB, caminho, parametros);
   if (metodo === 'POST' && caminho === '/api/identificar') return verificarIntegracao(requisicao);
-  if (caminho === '/api/estado' && metodo === 'GET') return consultarPainel(ambiente);
+  if (caminho === '/api/estado' && metodo === 'GET') {
+    await avisarAgenda(ambiente, 'inicializar');
+    return consultarPainel(ambiente);
+  }
   if (caminho === '/api/configuracao' && metodo === 'PUT')
     return salvarPreferencias(ambiente, requisicao);
   if (caminho === '/api/email/senha-app' && metodo === 'PUT')
@@ -52,6 +59,17 @@ export async function api(requisicao: Request, ambiente: Ambiente): Promise<Resp
   if (vagaId && metodo === 'PATCH') return atualizarVaga(ambiente, requisicao, Number(vagaId[1]));
 
   // O histórico usa o número da execução para pedir somente as suas tarefas.
+  const progresso = /^\/api\/execucoes(?:\/(\d+))?\/progresso$/.exec(caminho);
+  if (progresso && metodo === 'GET') {
+    const campos =
+      'SELECT id, estado, iniciada_em, prevista_em, concluida_em, total_fontes, concluida_fontes, erros, email_estado FROM execucoes';
+    const execucao = progresso[1]
+      ? await ambiente.DB.prepare(campos + ' WHERE id=?')
+          .bind(Number(progresso[1]))
+          .first()
+      : await ambiente.DB.prepare(campos + ' ORDER BY id DESC LIMIT 1').first();
+    return resposta(execucao ?? null);
+  }
   const tarefasExecucao = /^\/api\/execucoes\/(\d+)\/tarefas$/.exec(caminho);
   if (tarefasExecucao && metodo === 'GET')
     return consultarTarefas(ambiente, Number(tarefasExecucao[1]));
